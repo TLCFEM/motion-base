@@ -8,11 +8,13 @@
 import { Component, createEffect, createResource, createSignal, onCleanup } from "solid-js";
 import Plotly from "plotly.js-basic-dist-min";
 import { AggregationItem, errorMessage, get_stats, getBaseUrl, http, setBaseUrl } from "./api";
-import { plotAxis, plotConfig, plotLayout } from "./plot";
+import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { DialogShell, TextField } from "./ui";
 
 const Histogram: Component<{ id: string; title: string; data: AggregationItem[]; scale: Plotly.AxisType }> = (props) => {
     createEffect(async () => {
+        const accent = plotPalette().series[0];
+
         await Plotly.newPlot(
             props.id,
             [
@@ -20,7 +22,7 @@ const Histogram: Component<{ id: string; title: string; data: AggregationItem[];
                     x: props.data.map((item) => (item.key_as_string ? item.key_as_string.slice(0, 4) : item.key)),
                     y: props.data.map((item) => item.doc_count),
                     type: "bar",
-                    marker: { color: "#0d9488", line: { width: 0 } },
+                    marker: { color: accent, line: { width: 0 } },
                     opacity: 0.88,
                 },
             ],
@@ -35,7 +37,7 @@ const Histogram: Component<{ id: string; title: string; data: AggregationItem[];
 
     onCleanup(() => Plotly.purge(props.id));
 
-    return <div id={props.id} class="histogram" />;
+    return <div id={props.id} class="panel histogram" />;
 };
 
 const ServerModal: Component<{ onConnected: () => void }> = (props) => {

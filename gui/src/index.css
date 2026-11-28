@@ -5,6 +5,8 @@
     --header-h: 64px;
     --page-pad: 1.25rem;
     --panel-pad: 0.72rem 0.8rem;
+    --control-h: 2.15rem;
+    --control-h-sm: 1.85rem;
 
     /* Surfaces */
     --bg: #f3f6f7;
@@ -53,6 +55,7 @@
     --primary-tint: #a7f3d0;
     --primary-fill: linear-gradient(180deg, #14b8a6 0%, #0f8b80 55%, #0f766e 100%);
     --primary-edge: #0f766e;
+    --on-primary: #ffffff;
     --inverse: #0f172a;
     --on-inverse: #ffffff;
 
@@ -110,6 +113,19 @@
     --ambient-sky: rgba(14, 165, 233, 0.09);
     --code-bg: #1e293b;
     --code-text: #e2e8f0;
+
+    /* Charts */
+    --series-1: #0d9488;
+    --series-2: #0ea5e9;
+    --series-3: #6366f1;
+    --series-4: #f59e0b;
+    --series-5: #ec4899;
+    --plot-grid: rgba(148, 163, 184, 0.2);
+    --plot-zero: rgba(148, 163, 184, 0.35);
+    --plot-line: rgba(148, 163, 184, 0.3);
+    --plot-history: rgba(13, 148, 136, 0.22);
+    --plot-hover-bg: #0f172a;
+    --plot-hover-text: #f8fafc;
 
     --font:
         Inter, "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue",
@@ -390,11 +406,21 @@ a:hover {
     border-color: var(--primary);
 }
 
+.theme-switch:has(:focus-visible) .theme-switch-control {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px var(--ring);
+}
+
+.theme-switch:has(:focus-visible) .theme-switch-label {
+    color: var(--text);
+}
+
 .theme-switch-label {
     line-height: 1;
 }
 
 .header-actions .btn {
+    min-height: var(--control-h-sm);
     padding: 0.42rem 0.8rem;
     border-radius: var(--radius-pill);
     font-size: var(--text-sm);
@@ -474,11 +500,12 @@ a:hover {
 /* Controls ---------------------------------------------------------------- */
 
 .btn {
+    min-height: var(--control-h);
     padding: 0.5rem 0.9rem;
     border: 1px solid var(--primary-edge);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: var(--primary-fill);
-    color: #fff;
+    color: var(--on-primary);
     font-size: var(--text-md);
     font-weight: 600;
     letter-spacing: 0.01em;
@@ -530,11 +557,11 @@ a:hover {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.05rem;
-    height: 2.05rem;
+    width: var(--control-h);
+    height: var(--control-h);
     padding: 0;
     border: 1px solid transparent;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-soft);
     font-size: 1rem;
@@ -579,6 +606,7 @@ a:hover {
 .input {
     width: 100%;
     min-width: 0;
+    min-height: var(--control-h);
     padding: 0.34rem 0.5rem;
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-sm);
@@ -643,7 +671,7 @@ a:hover {
     border: 1px solid var(--border-strong);
     border-radius: var(--radius-xs);
     background: var(--input-bg);
-    color: #fff;
+    color: var(--on-primary);
     box-shadow: var(--shadow-inset);
     transition:
         background 0.15s ease,
@@ -653,6 +681,11 @@ a:hover {
 
 .check:hover .check-control {
     border-color: var(--primary);
+}
+
+.check:has(:focus-visible) .check-control {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 4px var(--ring);
 }
 
 .check[data-state="checked"] .check-control {
@@ -703,7 +736,7 @@ a:hover {
     padding: 0.3rem;
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border-radius: var(--radius-md);
     box-shadow: var(--shadow-lg);
 }
 
@@ -757,8 +790,8 @@ a:hover {
     flex: none;
     width: 0.72rem;
     height: 0.72rem;
-    border: 2px solid rgba(255, 255, 255, 0.38);
-    border-top-color: #fff;
+    border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+    border-top-color: currentColor;
     border-radius: 50%;
     animation: spin 0.7s linear infinite;
 }
@@ -767,7 +800,7 @@ a:hover {
     content: "";
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, transparent 28%, rgba(255, 255, 255, 0.2) 50%, transparent 72%);
+    background: linear-gradient(105deg, transparent 28%, color-mix(in srgb, currentColor 20%, transparent) 50%, transparent 72%);
     transform: translateX(-110%);
     animation: sheen 1.4s ease-in-out infinite;
     pointer-events: none;
@@ -929,6 +962,7 @@ a:hover {
 
 .jackpot-plot,
 .jackpot-wave {
+    min-width: 0;
     overflow: hidden;
 }
 
@@ -1120,6 +1154,9 @@ table.data tbody tr:hover {
 
 table.data tbody tr.selected {
     background: var(--selected-bg);
+}
+
+table.data tbody tr.selected td:first-child {
     box-shadow: inset 3px 0 0 var(--primary);
 }
 
@@ -1147,8 +1184,8 @@ table.data tbody tr.selected td {
 }
 
 .table-foot .icon-btn {
-    width: 1.85rem;
-    height: 1.85rem;
+    width: var(--control-h-sm);
+    height: var(--control-h-sm);
     border-radius: var(--radius-sm);
     font-size: 0.95rem;
 }
@@ -1177,8 +1214,8 @@ table.data tbody tr.selected td {
 }
 
 .page-btn {
-    min-width: 1.85rem;
-    height: 1.85rem;
+    min-width: var(--control-h-sm);
+    height: var(--control-h-sm);
     padding: 0 0.35rem;
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
@@ -1226,6 +1263,10 @@ table.data tbody tr.selected td {
     padding: 0.18rem 0;
 }
 
+.process-row .check {
+    min-height: var(--control-h);
+}
+
 .process-row + .process-row {
     margin-top: 0.25rem;
     padding-top: 0.65rem;
@@ -1251,6 +1292,7 @@ table.data tbody tr.selected td {
 
 .plot {
     height: 68vh;
+    min-width: 0;
     min-height: 320px;
     padding: 0.25rem;
     border-radius: var(--radius-lg);
@@ -1412,9 +1454,8 @@ table.data tbody tr.selected td {
 
 .histogram {
     height: 330px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--panel);
+    min-width: 0;
+    border-radius: var(--radius-lg);
     overflow: hidden;
 }
 
@@ -1625,7 +1666,11 @@ table.data tbody tr.selected td {
     --primary-strong: #5eead4;
     --primary-soft: #134e4a;
     --primary-wash: #0f2b2a;
+    --primary-ink: #04211d;
+    --primary-tint: #ccfbf1;
+    --primary-fill: linear-gradient(180deg, #2dd4bf 0%, #14b8a6 60%, #0d9488 100%);
     --primary-edge: #0d9488;
+    --on-primary: #04211d;
     --inverse: #2dd4bf;
     --on-inverse: #062521;
 
@@ -1650,6 +1695,18 @@ table.data tbody tr.selected td {
     --link-underline: rgba(45, 212, 191, 0.35);
     --ambient-primary: rgba(13, 148, 136, 0.16);
     --ambient-sky: rgba(14, 165, 233, 0.12);
+
+    --series-1: #2dd4bf;
+    --series-2: #38bdf8;
+    --series-3: #818cf8;
+    --series-4: #fbbf24;
+    --series-5: #f472b6;
+    --plot-grid: rgba(148, 163, 184, 0.16);
+    --plot-zero: rgba(148, 163, 184, 0.28);
+    --plot-line: rgba(148, 163, 184, 0.24);
+    --plot-history: rgba(45, 212, 191, 0.24);
+    --plot-hover-bg: #e6edf6;
+    --plot-hover-text: #0b1220;
 }
 
 /* Responsive ------------------------------------------------------------ */
@@ -1744,6 +1801,8 @@ table.data tbody tr.selected td {
         --page-pad: 0.75rem;
         --header-h: 60px;
         --panel-pad: 0.85rem;
+        --control-h: 2.05rem;
+        --control-h-sm: 1.75rem;
     }
 
     .header-actions .btn {

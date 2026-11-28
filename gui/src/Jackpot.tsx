@@ -157,7 +157,7 @@ const Waveform: Component<{ record: SeismicRecord | undefined; class?: string }>
 
     onCleanup(() => Plotly.purge("canvas"));
 
-    return <div id="canvas" class={`panel map ${props.class ?? ""}`} />;
+    return <div id="canvas" class={`panel ${props.class ?? ""}`} />;
 };
 
 const Jackpot: Component = () => {

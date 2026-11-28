@@ -18,7 +18,7 @@ import {
     ProcessForm,
     ProcessResponse,
 } from "./api";
-import { plotAxis, plotConfig, plotLayout } from "./plot";
+import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { CheckboxField, ErrorDialog, SelectField, TextField } from "./ui";
 
 const filterOptions = [
@@ -272,7 +272,7 @@ const lineTrace = (record: ProcessResponse, x: number[], y: number[]): Partial<P
 
 const historyTrace = (record: ProcessResponse, x: number[], y: number[]): Plotly.Data => ({
     ...lineTrace(record, x, y),
-    line: { color: "rgba(13, 148, 136, 0.22)", width: 1 },
+    line: { color: plotPalette().history, width: 1 },
 });
 
 const Waveform: Component<{ current: ProcessResponse; history: ProcessResponse[] }> = (props) => {

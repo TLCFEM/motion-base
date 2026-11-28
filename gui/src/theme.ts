@@ -44,7 +44,13 @@ export function applyTheme(value: Theme) {
 
     document.documentElement.dataset.theme = value;
     document.documentElement.style.colorScheme = value;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", value === "dark" ? "#0b1220" : "#f3f6f7");
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) return;
+
+    const background =
+        typeof getComputedStyle === "function" ? getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() : "";
+    meta.setAttribute("content", background || (value === "dark" ? "#0b1220" : "#f3f6f7"));
 }
 
 export function setTheme(value: Theme) {
