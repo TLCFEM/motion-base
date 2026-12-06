@@ -6,14 +6,14 @@ aiodns==4.0.4             # via aiohttp
 aiohappyeyeballs==2.7.1   # via aiohttp
 aiohttp==3.14.5           # via aiobotocore, elasticsearch, opensearch-py, s3fs, taskiq, motion-base (pyproject.toml)
 aioitertools==0.13.0      # via aiobotocore
-aiormq==7.2.5             # via aio-pika
+aiormq==7.2.6             # via aio-pika
 aiosignal==1.4.0          # via aiohttp
 annotated-doc==0.0.7      # via fastapi
 annotated-types==0.8.0    # via pydantic
 anyio==4.16.0             # via elasticsearch, fastapi, starlette, taskiq, watchfiles
 attrs==26.1.0             # via aiohttp
 backports-zstd==1.8.1     # via aiohttp
-bcrypt==5.0.0             # via motion-base (pyproject.toml)
+bcrypt==5.1.0             # via motion-base (pyproject.toml)
 beanie==2.2.0             # via motion-base (pyproject.toml)
 botocore==1.43.117        # via aiobotocore
 brotli==1.2.1             # via aiohttp
@@ -21,21 +21,21 @@ certifi==2026.11.20       # via elastic-transport, opensearch-py, requests
 cffi==2.1.1               # via cryptography, pycares
 charset-normalizer==3.5.3  # via requests
 click==8.5.1              # via beanie, uvicorn
-cryptography==50.0.2      # via joserfc
+cryptography==51.0.1      # via joserfc
 dnspython==2.9.2          # via email-validator, pymongo
 elastic-transport==9.4.3  # via elasticsearch
 elasticsearch==9.5.1      # via motion-base (pyproject.toml)
 email-validator==2.4.0    # via motion-base (pyproject.toml)
 events==0.5               # via opensearch-py
-fastapi==0.165.0          # via motion-base (pyproject.toml)
+fastapi==0.165.2          # via motion-base (pyproject.toml)
 flexcache==0.3            # via pint
 flexparser==0.4           # via pint
 frozenlist==1.8.0         # via aiohttp, aiosignal
 fsspec==2026.9.0          # via s3fs, universal-pathlib
-grpcio==1.85.4            # via opensearch-protobufs
+grpcio==1.86.0            # via opensearch-protobufs
 h11==0.16.0               # via uvicorn
 httptools==0.9.0          # via uvicorn
-idna==3.20                # via anyio, email-validator, requests, yarl
+idna==3.21                # via anyio, email-validator, requests, yarl
 jmespath==1.1.0           # via aiobotocore, botocore
 joserfc==1.8.0            # via motion-base (pyproject.toml)
 lazy-model==0.4.0         # via beanie
@@ -45,8 +45,8 @@ numba==0.68.1             # via motion-base (pyproject.toml)
 numpy==2.4.6              # via numba, scipy
 opensearch-protobufs==1.2.0  # via opensearch-py
 opensearch-py==3.2.0      # via motion-base (pyproject.toml)
-opentelemetry-api==1.45.2  # via fastapi
-pamqp==5.0.0              # via aiormq
+opentelemetry-api==1.46.1  # via fastapi
+pamqp==6.0.0              # via aiormq
 pathlib-abc==0.5.2        # via universal-pathlib
 pint==0.25.3              # via motion-base (pyproject.toml)
 platformdirs==4.14.9      # via pint

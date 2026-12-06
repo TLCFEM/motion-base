@@ -6,35 +6,35 @@ aiodns==4.0.4             # via aiohttp
 aiohappyeyeballs==2.7.1   # via aiohttp
 aiohttp==3.14.5           # via aiobotocore, elasticsearch, opensearch-py, s3fs, taskiq, motion-base (pyproject.toml)
 aioitertools==0.13.0      # via aiobotocore
-aiormq==7.2.5             # via aio-pika
+aiormq==7.2.6             # via aio-pika
 aiosignal==1.4.0          # via aiohttp
 annotated-doc==0.0.7      # via fastapi
 annotated-types==0.8.0    # via pydantic
 anyio==4.16.0             # via elasticsearch, fastapi, httpx2, starlette, taskiq, watchfiles
 attrs==26.1.0             # via aiohttp
 backports-zstd==1.8.1     # via aiohttp
-bcrypt==5.0.0             # via motion-base (pyproject.toml)
+bcrypt==5.1.0             # via motion-base (pyproject.toml)
 beanie==2.2.0             # via motion-base (pyproject.toml)
 beautifulsoup4==4.15.0    # via motion-base (pyproject.toml)
 bidict==0.24.1            # via python-socketio
 blinker==1.9.0            # via flask
 botocore==1.43.117        # via aiobotocore
 brotli==1.2.1             # via aiohttp, geventhttpclient
-certifi==2026.11.20       # via elastic-transport, geventhttpclient, opensearch-py, requests
+certifi==2026.11.20       # via elastic-transport, geventhttpclient, locust, opensearch-py, requests
 cffi==2.1.1               # via cryptography, pycares
 charset-normalizer==3.5.3  # via requests
 click==8.5.1              # via beanie, flask, uvicorn, motion-base (pyproject.toml)
 configargparse==1.10.2    # via locust
 contourpy==1.3.3          # via matplotlib
-coverage==7.17.5          # via pytest-cov
-cryptography==50.0.2      # via joserfc
+coverage==7.18.0          # via pytest-cov
+cryptography==51.0.1      # via joserfc
 cycler==0.12.1            # via matplotlib
 dnspython==2.9.2          # via email-validator, pymongo
 elastic-transport==9.4.3  # via elasticsearch
 elasticsearch==9.5.1      # via motion-base (pyproject.toml)
 email-validator==2.4.0    # via motion-base (pyproject.toml)
 events==0.5               # via opensearch-py
-fastapi==0.165.0          # via motion-base (pyproject.toml)
+fastapi==0.165.2          # via motion-base (pyproject.toml)
 flask==3.1.3              # via flask-cors, flask-login, locust
 flask-cors==6.0.5         # via locust
 flask-login==0.6.3        # via locust
@@ -46,12 +46,12 @@ fsspec==2026.9.0          # via s3fs, universal-pathlib
 gevent==26.9.0            # via geventhttpclient, locust
 geventhttpclient==2.6.2   # via locust
 greenlet==3.5.6           # via gevent
-grpcio==1.85.4            # via opensearch-protobufs
+grpcio==1.86.0            # via opensearch-protobufs
 h11==0.16.0               # via httpcore2, uvicorn, wsproto
-httpcore2==2.16.2         # via httpx2
+httpcore2==2.18.0         # via httpx2
 httptools==0.9.0          # via uvicorn
-httpx2==2.16.2            # via motion-base (pyproject.toml)
-idna==3.20                # via anyio, email-validator, httpx2, requests, yarl
+httpx2==2.18.0            # via motion-base (pyproject.toml)
+idna==3.21                # via anyio, email-validator, httpx2, requests, yarl
 iniconfig==2.3.1          # via pytest
 itsdangerous==2.2.0       # via flask
 jinja2==3.1.6             # via flask
@@ -60,7 +60,7 @@ joserfc==1.8.0            # via motion-base (pyproject.toml)
 kiwisolver==1.5.1         # via matplotlib
 lazy-model==0.4.0         # via beanie
 llvmlite==0.50.0          # via numba
-locust==2.47.0            # via motion-base (pyproject.toml)
+locust==2.48.0            # via motion-base (pyproject.toml)
 markdown-it-py==4.3.0     # via rich
 markupsafe==3.0.4         # via flask, jinja2, werkzeug
 matplotlib==3.11.2        # via motion-base (pyproject.toml)
@@ -71,9 +71,9 @@ numba==0.68.1             # via motion-base (pyproject.toml)
 numpy==2.4.6              # via contourpy, matplotlib, numba, scipy
 opensearch-protobufs==1.2.0  # via opensearch-py
 opensearch-py==3.2.0      # via motion-base (pyproject.toml)
-opentelemetry-api==1.45.2  # via fastapi
+opentelemetry-api==1.46.1  # via fastapi
 packaging==26.4           # via matplotlib, pytest
-pamqp==5.0.0              # via aiormq
+pamqp==6.0.0              # via aiormq
 pathlib-abc==0.5.2        # via universal-pathlib
 pillow==13.0.0            # via matplotlib
 pint==0.25.3              # via motion-base (pyproject.toml)
@@ -95,9 +95,9 @@ pytest==9.2.0             # via locust, pytest-cov
 pytest-cov==7.1.0         # via motion-base (pyproject.toml)
 python-dateutil==2.9.0.post0  # via aiobotocore, botocore, elasticsearch, matplotlib, opensearch-py
 python-dotenv==1.2.4      # via uvicorn, motion-base (pyproject.toml)
-python-engineio==4.15.1   # via locust, python-socketio
+python-engineio==4.15.2   # via locust, python-socketio
 python-multipart==0.0.34  # via motion-base (pyproject.toml)
-python-socketio==5.18.1   # via locust
+python-socketio==5.19.0   # via locust
 pyyaml==6.0.4             # via uvicorn
 pyzmq==27.3.0             # via locust
 requests==2.34.2          # via locust, opensearch-py, python-socketio
@@ -108,7 +108,7 @@ scipy==1.17.1             # via motion-base (pyproject.toml)
 simple-websocket==1.1.0   # via python-engineio
 six==1.17.0               # via python-dateutil
 sniffio==1.3.1            # via elastic-transport, elasticsearch
-soupsieve==4.1.3          # via beautifulsoup4
+soupsieve==4.1.4          # via beautifulsoup4
 starlette==1.10.0         # via fastapi
 structlog==26.1.0         # via motion-base (pyproject.toml)
 taskiq==0.13.0            # via taskiq-aio-pika, motion-base (pyproject.toml)
@@ -119,7 +119,7 @@ typing-extensions==4.16.0  # via aiohttp, aiosignal, anyio, beanie, beautifulsou
 typing-inspection==0.4.5  # via fastapi, pydantic
 tzdata==2026.6            # via motion-base (pyproject.toml)
 universal-pathlib==0.3.11  # via motion-base (pyproject.toml)
-urllib3==2.8.0            # via botocore, elastic-transport, opensearch-py, requests
+urllib3==2.8.0            # via botocore, elastic-transport, locust, opensearch-py, requests
 uvicorn==0.55.0           # via motion-base (pyproject.toml)
 uvloop==0.23.0            # via uvicorn
 watchfiles==1.3.0         # via uvicorn
