@@ -12,13 +12,13 @@ cd motion-base
 pip install .[client]
 ```
 
-The `client` extra adds `httpx2`, `matplotlib`, `rich`, `click`, and `beautifulsoup4`.
+The `client` extra adds `matplotlib`, `rich`, `click`, and `beautifulsoup4`.
 The base package requires Python 3.11 or newer.
 
 ## Creating a Client
 
 `MBClient` is an async context manager.
-Entering the context checks the server's `/alive` endpoint and raises `RuntimeError` when the health check does not return `200`; connection errors propagate from `httpx2`.
+Entering the context checks the server's `/alive` endpoint and raises `RuntimeError` when the health check does not return `200`; connection errors propagate from `aiohttp`.
 
 ```python
 import asyncio
@@ -46,7 +46,7 @@ asyncio.run(main())
 | `username` | Username for authenticated operations |
 | `password` | Password for authenticated operations |
 | `max_file_size` | Maximum upload size in MB, or `0` for no limit |
-| `timeout` | Passed to `httpx2.AsyncClient`; the default is no timeout |
+| `timeout` | Passed to `aiohttp.ClientSession`; the default is no timeout |
 | `semaphore` | Maximum concurrent requests, default `10` |
 
 The demo server is intended for demonstrations only.
@@ -248,7 +248,7 @@ The client favors simple return values for read operations and exceptions for tr
 | Situation | Behavior |
 | --- | --- |
 | Health check returns a non-`200` status | Raises `RuntimeError` |
-| Connection or transport failure | Propagates an `httpx2` exception |
+| Connection or transport failure | Propagates an `aiohttp` exception |
 | Search returns a non-`200` status | Prints a message and returns `None` |
 | Jackpot returns a non-`200` status | Prints a message and returns `None` |
 | Individual batch download returns a non-`200` status | Prints a message and skips the record |

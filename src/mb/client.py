@@ -24,8 +24,8 @@ from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from pathlib import Path
 
+import aiohttp
 import anyio
-import httpx2
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.figure import Figure
@@ -152,7 +152,7 @@ class MBClient:
         Apart from uploading new records, no need to assign `username` and `password`.
         Provide `semaphore` to limit the number of concurrent requests.
 
-        All other keyword arguments are passed to `httpx.AsyncClient`.
+        All other keyword arguments are passed to `aiohttp.ClientSession`.
         For example, to set a timeout of 10 seconds, use `timeout=10`.
 
         :param host_url: The URL of the server, should not contain trailing slash.
@@ -162,7 +162,7 @@ class MBClient:
             Some configurations may have size limit, for example, cloudflare (free tier) has a limit of 100MB for request body.
             Files larger than this size will be skipped.
             Set to 0 to disable this check.
-        :param kwargs: Additional arguments for `httpx.AsyncClient`.
+        :param kwargs: Additional arguments for `aiohttp.ClientSession`.
         """
         self.host_url: str = (
             host_url.rstrip("/") if host_url else "http://localhost:8000"
@@ -175,13 +175,17 @@ class MBClient:
 
         self.console = Console()
 
-        kwargs["base_url"] = self.host_url
-        if "timeout" not in kwargs:
-            kwargs["timeout"] = None
+        timeout = kwargs.pop("timeout", None)
+        kwargs["timeout"] = (
+            timeout
+            if isinstance(timeout, aiohttp.ClientTimeout)
+            else aiohttp.ClientTimeout(total=timeout)
+        )
 
         self.semaphore = anyio.Semaphore(kwargs.pop("semaphore", 10))
 
-        self.client = httpx2.AsyncClient(**kwargs)
+        self._client: aiohttp.ClientSession | None = None
+        self._client_kwargs = kwargs
         self.tasks: dict[str, float] = {}
 
         self.upload_size: int = 0
@@ -193,14 +197,25 @@ class MBClient:
 
         self._token: MBToken | None = None
 
+    @property
+    def client(self) -> aiohttp.ClientSession:
+        if self._client is None:
+            self._client = aiohttp.ClientSession(**self._client_kwargs)
+        return self._client
+
+    @client.setter
+    def client(self, client):
+        self._client = client
+
     async def __aenter__(self) -> MBClient:
-        if (await self.client.get("/alive")).status_code != HTTPStatus.OK:
+        if (await self.client.get(f"{self.host_url}/alive")).status != HTTPStatus.OK:
             raise RuntimeError("Server is not reachable.")
 
         return self
 
     async def __aexit__(self, exc_type, exc_val, exc_tb):
-        await self.client.aclose()
+        if self._client is not None:
+            await self._client.close()
 
     def __iter__(self):
         return self.download_pool.__iter__()
@@ -227,18 +242,18 @@ class MBClient:
             f"{self.host_url}/user/token",
             data={"username": self.username, "password": self.password},
         )
-        if result.status_code != HTTPStatus.OK:
+        if result.status != HTTPStatus.OK:
             return {}
 
-        self._token = MBToken(result.json()["access_token"])
+        self._token = MBToken((await result.json())["access_token"])
 
         return {"Authorization": f"Bearer {self._token.token}"}
 
     async def me(self):
-        result = await self.client.get("/user/whoami", headers=await self._header())
-        if result.status_code != HTTPStatus.OK:
+        result = await self.client.get(f"{self.host_url}/user/whoami", headers=await self._header())
+        if result.status != HTTPStatus.OK:
             raise RuntimeError("Failed to get user info.")
-        return result.json()
+        return await result.json()
 
     async def download(
         self,
@@ -255,16 +270,16 @@ class MBClient:
             )
 
             async with self.semaphore:
-                result = await self.client.post("/waveform", json=[str(record_id)])
+                result = await self.client.post(f"{self.host_url}/waveform", json=[str(record_id)])
                 self.current_download_size += 1
-                if result.status_code != HTTPStatus.OK:
+                if result.status != HTTPStatus.OK:
                     self.print(
                         f"Fail to download file [green]{record_id}[/]. "
                         f"[[red]{self.current_download_size}/{self.download_size}[/]]."
                     )
                 else:
                     self.download_pool.append(
-                        MBRecord.new_record(result.json()["records"][0])
+                        MBRecord.new_record((await result.json())["records"][0])
                     )
                     self.print(
                         f"Successfully downloaded file [green]{record_id}[/]. "
@@ -345,18 +360,22 @@ class MBClient:
 
         async with self.semaphore:
             with open(path, "rb") as file:
+                form = aiohttp.FormData()
+                form.add_field(
+                    "archives", file, filename=base_name, content_type="multipart/form-data"
+                )
 
                 async def _post():
                     return await self.client.post(
-                        f"/{region}/upload"
+                        f"{self.host_url}/{region}/upload"
                         f"?wait_for_result={'true' if wait_for_result else 'false'}"
                         f"&overwrite_existing={'true' if overwrite_existing else 'false'}",
-                        files={"archives": (base_name, file, "multipart/form-data")},
+                        data=form,
                         headers=await self._header(),
                     )
 
                 result = await self._retry(_post)
-                if result.status_code != HTTPStatus.ACCEPTED:
+                if result.status != HTTPStatus.ACCEPTED:
                     raise RuntimeError("Failed to upload.")
 
             if self.upload_size > 0:
@@ -368,29 +387,29 @@ class MBClient:
             else:
                 self.print(f"Successfully uploaded file [green]{base_name}[/].")
 
-            for task_id in result.json()["task_ids"]:
+            for task_id in (await result.json())["task_ids"]:
                 self.tasks[task_id] = 0
 
     async def jackpot(self) -> MBRecord | None:
-        result = await self.client.get("/waveform/jackpot")
-        if result.status_code != HTTPStatus.OK:
+        result = await self.client.get(f"{self.host_url}/waveform/jackpot")
+        if result.status != HTTPStatus.OK:
             self.print("[red]Failed to get jackpot waveform.[/]")
             return None
 
-        return MBRecord.new_record(result.json())
+        return MBRecord.new_record(await result.json())
 
     async def search(self, query: QueryConfig | dict) -> list[MBRecord] | None:
         result = await self.client.post(
-            "/query",
+            f"{self.host_url}/query",
             json=query.model_dump(exclude_none=True)
             if isinstance(query, QueryConfig)
             else query,
         )
-        if result.status_code != HTTPStatus.OK:
+        if result.status != HTTPStatus.OK:
             self.print("[red]Failed to perform query.[/]")
             return None
 
-        return [MBRecord.new_record(r) for r in result.json()["records"]]
+        return [MBRecord.new_record(r) for r in (await result.json())["records"]]
 
     async def retrieve_all(self, query: QueryConfig | dict):
         search_after = None
@@ -402,12 +421,12 @@ class MBClient:
         while True:
             if search_after is not None:
                 json_query["pagination"]["search_after"] = search_after
-            result = await self.client.post("/search", json=json_query)
-            if result.status_code != HTTPStatus.OK:
+            result = await self.client.post(f"{self.host_url}/search", json=json_query)
+            if result.status != HTTPStatus.OK:
                 self.print("[red]Failed to perform query.[/]")
                 return
 
-            result_json = result.json()
+            result_json = await result.json()
             search_after = result_json["pagination"]["search_after"]
 
             if not result_json["records"]:
@@ -417,12 +436,12 @@ class MBClient:
                 yield MBRecord.new_record(r)
 
     async def task_status(self, task_id: str):
-        result = await self.client.get(f"/task/status/{task_id}")
-        if result.status_code != HTTPStatus.OK:
+        result = await self.client.get(f"{self.host_url}/task/status/{task_id}")
+        if result.status != HTTPStatus.OK:
             del self.tasks[task_id]
             return
 
-        response = result.json()
+        response = await result.json()
         self.tasks[task_id] = response["current_size"] / max(1, response["total_size"])
         self.print(f"{task_id}: {self.tasks[task_id]:.2%}")
 

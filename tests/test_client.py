@@ -33,11 +33,11 @@ from mb.client import MBClient, MBRecord, MBToken
 
 
 class FakeResponse:
-    def __init__(self, status_code=HTTPStatus.OK, payload=None):
-        self.status_code = status_code
+    def __init__(self, status=HTTPStatus.OK, payload=None):
+        self.status = status
         self._payload = payload if payload is not None else {}
 
-    def json(self):
+    async def json(self):
         return self._payload
 
 
@@ -59,7 +59,7 @@ class FakeClient:
         self.calls.append(("POST", url, kwargs))
         return await self._call("POST", url, kwargs)
 
-    async def aclose(self):
+    async def close(self):
         self.closed = True
 
 
