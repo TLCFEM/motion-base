@@ -60,8 +60,8 @@ name = "Theodore Chang"
 email = "tlcfem@gmail.com"
 
 [project.optional-dependencies]
-client = ["beautifulsoup4", "click", "httpx2", "matplotlib", "rich"]
-dev = ["httpx2", "locust", "pytest-cov", "ruff"]
+client = ["beautifulsoup4", "click", "matplotlib", "rich"]
+dev = ["locust", "pytest-cov", "ruff"]
 
 [project.urls]
 "Bug Reports" = "https://github.com/TLCFEM/motion-base/issuess"

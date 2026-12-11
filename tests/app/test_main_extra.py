@@ -18,7 +18,7 @@ from http import HTTPStatus
 from uuid import uuid4
 
 import pytest
-from httpx2 import ASGITransport, AsyncClient
+from asgi_client import ASGIClient
 
 from mb.app import main as main_module
 from mb.app.main import app
@@ -45,9 +45,7 @@ def _restricted_user(*, can_upload: bool = False, can_delete: bool = False):
 async def _client_with_user(user_factory):
     app.dependency_overrides[is_active] = user_factory
     try:
-        async with AsyncClient(
-            transport=ASGITransport(app=app), base_url="http://test"
-        ) as client:
+        async with ASGIClient(app, base_url="http://test") as client:
             yield client
     finally:
         app.dependency_overrides.pop(is_active, None)
