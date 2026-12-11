@@ -98,7 +98,7 @@ const MainApp: Component = () => {
                     {tabs.map((tab) => (
                         <button
                             class="tab"
-                            data-selected={mode() === tab.value || undefined}
+                            data-selected={mode() === tab.value ? "true" : undefined}
                             disabled={tab.value !== "brief" && tab.value !== "scripting" && !isOnline()}
                             title={tab.title}
                             onClick={() => setMode(tab.value)}

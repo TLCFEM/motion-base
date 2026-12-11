@@ -30,8 +30,8 @@ export function TextField(props: TextFieldProps) {
     return (
         <label
             class={fieldClass(props.class)}
-            data-invalid={props.invalid || undefined}
-            data-disabled={props.disabled || undefined}
+            data-invalid={props.invalid ? "true" : undefined}
+            data-disabled={props.disabled ? "true" : undefined}
             title={props.title}
         >
             <span class="field-label">{props.label}</span>
@@ -67,7 +67,7 @@ export function CheckboxField(props: CheckboxFieldProps) {
         <label
             class="check"
             data-state={props.checked ? "checked" : "unchecked"}
-            data-disabled={props.disabled || undefined}
+            data-disabled={props.disabled ? "true" : undefined}
             title={props.title}
         >
             <input
@@ -106,7 +106,7 @@ export interface SelectFieldProps {
 
 export function SelectField(props: SelectFieldProps) {
     return (
-        <label class={fieldClass(props.class)} data-disabled={props.disabled || undefined} title={props.title}>
+        <label class={fieldClass(props.class)} data-disabled={props.disabled ? "true" : undefined} title={props.title}>
             <span class="field-label">{props.label}</span>
             <select
                 id={props.id}
