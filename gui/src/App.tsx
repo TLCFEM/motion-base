@@ -5,11 +5,9 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Switch as ThemeSwitch } from "@ark-ui/solid/switch";
-import { Tabs } from "@ark-ui/solid/tabs";
 import { marked } from "marked";
 import hljs from "highlight.js/lib/common";
-import { Component, createEffect, createResource, createSignal, Match, onCleanup, onMount, Show, Switch } from "solid-js";
+import { Component, createEffect, createMemo, createSignal, Loading, Match, onSettled, Show, Switch } from "solid-js";
 import AboutModal from "./About";
 import { check_backend, get_total_api } from "./api";
 import mb_logo from "./assets/logo.svg";
@@ -23,93 +21,114 @@ import { hasTurnstileSession, TURNSTILE_ENABLED } from "./turnstile";
 
 type Mode = "brief" | "scripting" | "jackpot" | "query" | "process";
 
-const MarkdownContent: Component<{ src: string }> = (props) => {
-    const [content] = createResource(
-        () => props.src,
-        async (src) => {
-            const response = await fetch(`./${src}`);
-            const text = (await response.text()).replace(/\(client_files\//g, "(./client_files/");
-            return marked.parse(text) as string;
+const MarkdownBody: Component<{ html: string }> = (props) => {
+    let container: HTMLDivElement | undefined;
+
+    createEffect(
+        () => props.html,
+        () => {
+            if (!container) return;
+            container.querySelectorAll("pre code").forEach((element) => hljs.highlightElement(element as HTMLElement));
         },
     );
 
-    let container: HTMLDivElement | undefined;
+    return <div ref={container} class="markdown" innerHTML={props.html} />;
+};
 
-    createEffect(() => {
-        if (content() && container) {
-            container.querySelectorAll("pre code").forEach((element) => hljs.highlightElement(element as HTMLElement));
-        }
+const MarkdownContent: Component<{ src: string }> = (props) => {
+    const content = createMemo(async () => {
+        const response = await fetch(`./${props.src}`);
+        const text = (await response.text()).replace(/\(client_files\//g, "(./client_files/");
+        return marked.parse(text) as string;
     });
 
-    return <div ref={container} class="markdown" innerHTML={content() ?? ""} />;
+    return (
+        <Loading fallback={<div class="markdown" />}>
+            <MarkdownBody html={content() ?? ""} />
+        </Loading>
+    );
 };
+
+const tabs: { value: Mode; label: string; title: string }[] = [
+    { value: "brief", label: "Overview", title: "Project overview" },
+    { value: "scripting", label: "Scripting", title: "Guides to programmatic usage" },
+    { value: "jackpot", label: "Jackpot", title: "Get a random record from the database" },
+    { value: "query", label: "Query", title: "Query the database according to certain criteria" },
+    { value: "process", label: "Process", title: "Apply further processing to records" },
+];
 
 const MainApp: Component = () => {
     const [mode, setMode] = createSignal<Mode>("brief");
-    const [online, { mutate: setOnline }] = createResource(() => check_backend());
+    const [online, setOnline] = createSignal<boolean>();
     const isOnline = () => online() === true;
-    const [total] = createResource(isOnline, (isOnline) => (isOnline ? get_total_api() : Promise.resolve(0)));
+    const total = createMemo(() => (isOnline() ? get_total_api() : Promise.resolve(0)));
 
-    createEffect(() => applyTheme(theme()));
+    createEffect(
+        () => check_backend(),
+        (reachable) => {
+            setOnline(reachable);
+        },
+    );
+    createEffect(
+        () => theme(),
+        (value) => applyTheme(value),
+    );
 
-    onMount(() => {
-        const stopWatching = watchSystemTheme();
-        onCleanup(stopWatching);
-    });
+    onSettled(() => watchSystemTheme());
 
     const subtitle = () => {
         if (!isOnline()) return "Server unavailable";
-        if (total.loading) return "Loading records…";
         const count = total();
         return count === undefined ? "Motion Base" : `${count.toLocaleString()} records`;
     };
 
     return (
-        <Tabs.Root value={mode()} onValueChange={(details) => details.value && setMode(details.value as Mode)}>
+        <>
             <header class="app-header">
                 <div class="brand">
                     <img class="brand-mark" src={mb_logo} alt="" aria-hidden="true" />
                     <strong>Motion Base</strong>
-                    <span classList={{ online: isOnline(), offline: online() === false }}>{subtitle()}</span>
+                    <span class={{ online: isOnline(), offline: online() === false }}>
+                        <Show when={isOnline()} fallback="Server unavailable">
+                            <Loading fallback="Loading records…">{subtitle()}</Loading>
+                        </Show>
+                    </span>
                 </div>
-                <Tabs.List class="nav" aria-label="Application sections">
-                    <Tabs.Trigger value="brief" class="tab" title="Project overview">
-                        Overview
-                    </Tabs.Trigger>
-                    <Tabs.Trigger value="scripting" class="tab" title="Guides to programmatic usage">
-                        Scripting
-                    </Tabs.Trigger>
-                    <Tabs.Trigger value="jackpot" class="tab" disabled={!isOnline()} title="Get a random record from the database">
-                        Jackpot
-                    </Tabs.Trigger>
-                    <Tabs.Trigger value="query" class="tab" disabled={!isOnline()} title="Query the database according to certain criteria">
-                        Query
-                    </Tabs.Trigger>
-                    <Tabs.Trigger value="process" class="tab" disabled={!isOnline()} title="Apply further processing to records">
-                        Process
-                    </Tabs.Trigger>
-                </Tabs.List>
+                <nav class="nav" aria-label="Application sections">
+                    {tabs.map((tab) => (
+                        <button
+                            class="tab"
+                            data-selected={mode() === tab.value || undefined}
+                            disabled={tab.value !== "brief" && tab.value !== "scripting" && !isOnline()}
+                            title={tab.title}
+                            onClick={() => setMode(tab.value)}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </nav>
                 <div class="header-actions">
-                    <ThemeSwitch.Root
-                        class="theme-switch"
-                        checked={theme() === "dark"}
-                        onCheckedChange={(details) => setTheme(details.checked ? "dark" : "light")}
-                        title="Toggle dark theme"
-                    >
-                        <ThemeSwitch.Control class="theme-switch-control">
-                            <ThemeSwitch.Thumb class="theme-switch-thumb" aria-hidden="true">
+                    <label class="theme-switch" data-state={theme() === "dark" ? "checked" : "unchecked"} title="Toggle dark theme">
+                        <input
+                            class="sr-only"
+                            type="checkbox"
+                            checked={theme() === "dark"}
+                            aria-label="Dark theme"
+                            onChange={(event) => setTheme(event.currentTarget.checked ? "dark" : "light")}
+                        />
+                        <span class="theme-switch-control">
+                            <span class="theme-switch-thumb" aria-hidden="true">
                                 {theme() === "dark" ? "☾" : "☀"}
-                            </ThemeSwitch.Thumb>
-                        </ThemeSwitch.Control>
-                        <ThemeSwitch.Label class="theme-switch-label">Dark</ThemeSwitch.Label>
-                        <ThemeSwitch.HiddenInput aria-label="Dark theme" />
-                    </ThemeSwitch.Root>
+                            </span>
+                        </span>
+                        <span class="theme-switch-label">Dark</span>
+                    </label>
                     <AboutModal online={isOnline()} />
                     <ServerModal onConnected={() => setOnline(true)} />
                 </div>
             </header>
 
-            <main class="page" classList={{ fixed: mode() === "query" }}>
+            <main class={{ page: true, fixed: mode() === "query" }}>
                 <Switch>
                     <Match when={mode() === "jackpot"}>
                         <Jackpot />
@@ -128,7 +147,7 @@ const MainApp: Component = () => {
                     </Match>
                 </Switch>
             </main>
-        </Tabs.Root>
+        </>
     );
 };
 

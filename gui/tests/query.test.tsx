@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { SeismicRecord } from "../src/api";
 import { QueryTable } from "../src/Query";
@@ -39,11 +40,13 @@ describe("QueryTable pagination", () => {
         const { container, ids } = setup(500);
 
         fireEvent.click(screen.getByTitle("Next page"));
+        flush();
         await tick();
         expect(ids()[0]).toBe("record-10");
         expect(screen.getByText("2 / 50")).toBeTruthy();
 
         fireEvent.click(screen.getByTitle("Last page"));
+        flush();
         await tick();
         expect(container.querySelectorAll("tbody tr")).toHaveLength(10);
         expect(ids()[0]).toBe("record-490");
@@ -53,12 +56,14 @@ describe("QueryTable pagination", () => {
         const { container, ids } = setup(500);
 
         fireEvent.click(screen.getByLabelText("More rows per page"));
+        flush();
         await tick();
         expect(container.querySelectorAll("tbody tr")).toHaveLength(11);
         expect(ids()[0]).toBe("record-0");
         expect(screen.getByText("11 / page")).toBeTruthy();
 
         fireEvent.click(screen.getByTitle("Last page"));
+        flush();
         await tick();
         expect(ids()[0]).toBe("record-495");
         expect(container.querySelectorAll("tbody tr")).toHaveLength(5);
@@ -69,6 +74,7 @@ describe("QueryTable pagination", () => {
 
         const header = [...container.querySelectorAll("th")].find((cell) => cell.textContent?.includes("Magnitude"));
         header?.click();
+        flush();
         await tick();
 
         expect(container.querySelectorAll("tbody tr")).toHaveLength(10);

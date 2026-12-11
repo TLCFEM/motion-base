@@ -5,12 +5,12 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createEffect, createResource, createSignal, For, onCleanup, onMount } from "solid-js";
+import { Component, createEffect, createMemo, createSignal, For, isPending, Loading, onSettled, refresh } from "solid-js";
 import L, { LatLng } from "leaflet";
 import Plotly from "plotly.js-basic-dist-min";
 import { jackpot_waveform_api, SeismicRecord, toUTC } from "./api";
 import { DefaultMap, epicenterIcon, stationIcon, toLatLng } from "./Map";
-import { plotAxis, plotConfig, plotLayout } from "./plot";
+import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { CheckboxField } from "./ui";
 
 const MetadataCard: Component<{
@@ -86,13 +86,12 @@ const MetadataCard: Component<{
                 />
                 <button
                     id="btn-next"
-                    class="icon-btn"
-                    classList={{ loading: props.loading }}
+                    class={{ "icon-btn": true, loading: props.loading }}
                     onClick={props.onNext}
                     disabled={props.loading}
                     title="Get another random record from the database"
                     aria-label="Next record"
-                    aria-busy={props.loading}
+                    aria-busy={props.loading ? "true" : "false"}
                 >
                     <span class="spin-mark">↻</span>
                 </button>
@@ -106,79 +105,90 @@ const Epicenter: Component<{ record: SeismicRecord | undefined; class?: string }
     let eventMarker: L.Marker | undefined;
     let stationMarker: L.Marker | undefined;
 
-    onMount(() => {
+    onSettled(() => {
         const current = DefaultMap("epicenter", new LatLng(52.5068441, 13.4247317));
         eventMarker = L.marker(current.getCenter(), { icon: epicenterIcon }).addTo(current);
         stationMarker = L.marker(current.getCenter(), { icon: stationIcon }).addTo(current);
         setMap(current);
+
+        return () => current.remove();
     });
 
-    createEffect(() => {
-        const current = map();
-        const record = props.record;
-        if (!current || !record || !eventMarker || !stationMarker) return;
+    createEffect(
+        () => ({ current: map(), record: props.record }),
+        ({ current, record }) => {
+            if (!current || !record || !eventMarker || !stationMarker) return;
 
-        const eventLocation = toLatLng(record.event_location);
-        const stationLocation = toLatLng(record.station_location);
+            const eventLocation = toLatLng(record.event_location);
+            const stationLocation = toLatLng(record.station_location);
 
-        current.flyTo(eventLocation, 6);
-        eventMarker.setLatLng(eventLocation).bindPopup(`Event Location: ${eventLocation}`);
-        stationMarker.setLatLng(stationLocation).bindPopup(`Station Location: ${stationLocation}`);
-    });
-
-    onCleanup(() => map()?.remove());
+            current.flyTo(eventLocation, 6);
+            eventMarker.setLatLng(eventLocation).bindPopup(`Event Location: ${eventLocation}`);
+            stationMarker.setLatLng(stationLocation).bindPopup(`Station Location: ${stationLocation}`);
+        },
+    );
 
     return <div id="epicenter" class={`panel map ${props.class ?? ""}`} />;
 };
 
 const Waveform: Component<{ record: SeismicRecord | undefined; class?: string }> = (props) => {
-    createEffect(async () => {
-        const record = props.record;
-        if (!record?.waveform?.length) return;
+    createEffect(
+        () => ({ record: props.record, colors: plotPalette() }),
+        ({ record }) => {
+            if (!record?.waveform?.length) return;
 
-        await Plotly.newPlot(
-            "canvas",
-            [
-                {
-                    x: record.waveform.map((_, index) => index * record.time_interval),
-                    y: record.waveform,
-                    type: "scatter",
-                    mode: "lines",
-                    name: record.id,
-                },
-            ],
-            plotLayout(record.file_name, {
-                xaxis: plotAxis("Time (s)"),
-                yaxis: plotAxis("Acceleration (cm/s^2)"),
-            }),
-            plotConfig,
-        );
-    });
+            void Plotly.newPlot(
+                "canvas",
+                [
+                    {
+                        x: record.waveform.map((_, index) => index * record.time_interval),
+                        y: record.waveform,
+                        type: "scatter",
+                        mode: "lines",
+                        name: record.id,
+                    },
+                ],
+                plotLayout(record.file_name, {
+                    xaxis: plotAxis("Time (s)"),
+                    yaxis: plotAxis("Acceleration (cm/s^2)"),
+                }),
+                plotConfig,
+            );
 
-    onCleanup(() => Plotly.purge("canvas"));
+            return () => Plotly.purge("canvas");
+        },
+    );
 
     return <div id="canvas" class={`panel ${props.class ?? ""}`} />;
 };
 
 const Jackpot: Component = () => {
-    const [record, { refetch }] = createResource(() => jackpot_waveform_api());
+    const record = createMemo(() => jackpot_waveform_api());
     const [withMap, setWithMap] = createSignal(true);
     const [withWaveform, setWithWaveform] = createSignal(true);
 
     return (
-        <div class="jackpot-layout">
-            <MetadataCard
-                record={record()}
-                loading={record.loading}
-                onNext={() => refetch()}
-                withMap={withMap()}
-                withWaveform={withWaveform()}
-                setWithMap={setWithMap}
-                setWithWaveform={setWithWaveform}
-            />
-            {withMap() && <Epicenter record={record()} class="jackpot-plot" />}
-            {withWaveform() && <Waveform record={record()} class="jackpot-wave" />}
-        </div>
+        <Loading
+            fallback={
+                <div class="jackpot-layout">
+                    <div class="panel jackpot-meta">Loading record…</div>
+                </div>
+            }
+        >
+            <div class="jackpot-layout">
+                <MetadataCard
+                    record={record()}
+                    loading={isPending(() => record())}
+                    onNext={() => void refresh(record)}
+                    withMap={withMap()}
+                    withWaveform={withWaveform()}
+                    setWithMap={setWithMap}
+                    setWithWaveform={setWithWaveform}
+                />
+                {withMap() && <Epicenter record={record()} class="jackpot-plot" />}
+                {withWaveform() && <Waveform record={record()} class="jackpot-wave" />}
+            </div>
+        </Loading>
     );
 };
 

@@ -5,8 +5,7 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createEffect, createSignal, For, onCleanup, Show } from "solid-js";
-import { createStore, SetStoreFunction } from "solid-js/store";
+import { Component, createEffect, createSignal, createStore, For, Show, type StoreSetter } from "solid-js";
 import Plotly from "plotly.js-basic-dist-min";
 import {
     buildProcessConfig,
@@ -39,7 +38,7 @@ const windowOptions = [
 
 const Settings: Component<{
     form: ProcessForm;
-    setForm: SetStoreFunction<ProcessForm>;
+    setForm: StoreSetter<ProcessForm>;
     loading: boolean;
     hasResult: boolean;
     withWaveform: boolean;
@@ -55,6 +54,12 @@ const Settings: Component<{
     const filterDisabled = () => !props.form.withFilter;
     const responseDisabled = () => !props.form.withResponseSpectrum;
 
+    const setField = <K extends keyof ProcessForm>(key: K, value: ProcessForm[K]) => {
+        props.setForm((draft) => {
+            draft[key] = value;
+        });
+    };
+
     return (
         <section class="panel process-settings">
             <div class="process-row">
@@ -69,14 +74,14 @@ const Settings: Component<{
                     id="chk-normalised"
                     label="Normalised"
                     checked={props.form.normalised}
-                    onCheckedChange={(checked) => props.setForm("normalised", checked)}
+                    onCheckedChange={(checked) => setField("normalised", checked)}
                     title="Normalise the PGA to unity."
                 />
                 <CheckboxField
                     id="chk-frequency-spectrum"
                     label="Frequency Spectrum"
                     checked={props.form.withSpectrum}
-                    onCheckedChange={(checked) => props.setForm("withSpectrum", checked)}
+                    onCheckedChange={(checked) => setField("withSpectrum", checked)}
                     title="Compute the frequency spectrum of the original waveform."
                 />
                 <CheckboxField
@@ -98,7 +103,7 @@ const Settings: Component<{
                     id="record-id"
                     label="ID"
                     value={props.form.recordId}
-                    onValueChange={(value) => props.setForm("recordId", value)}
+                    onValueChange={(value) => setField("recordId", value)}
                     title="The record identifier to process."
                 />
                 <TextField
@@ -109,7 +114,7 @@ const Settings: Component<{
                     step="any"
                     value={props.form.removeHead}
                     invalid={ifError(props.form.removeHead)}
-                    onValueChange={(value) => props.setForm("removeHead", value)}
+                    onValueChange={(value) => setField("removeHead", value)}
                     title="Remove the first few seconds, default is zero."
                 />
             </div>
@@ -119,7 +124,7 @@ const Settings: Component<{
                     id="chk-filter"
                     label="Apply Filter"
                     checked={props.form.withFilter}
-                    onCheckedChange={(checked) => props.setForm("withFilter", checked)}
+                    onCheckedChange={(checked) => setField("withFilter", checked)}
                     title="Further process the record by applying a filter."
                 />
                 <TextField
@@ -128,7 +133,7 @@ const Settings: Component<{
                     type="number"
                     min={1}
                     value={props.form.upRatio}
-                    onValueChange={(value) => props.setForm("upRatio", value)}
+                    onValueChange={(value) => setField("upRatio", value)}
                     disabled={filterDisabled()}
                     title="Assign a positive integer to upsample the record, default is one."
                 />
@@ -138,7 +143,7 @@ const Settings: Component<{
                     type="number"
                     min={1}
                     value={props.form.downRatio}
-                    onValueChange={(value) => props.setForm("downRatio", value)}
+                    onValueChange={(value) => setField("downRatio", value)}
                     disabled={filterDisabled()}
                     title="Assign a positive integer to downsample the record, default is one."
                 />
@@ -149,7 +154,7 @@ const Settings: Component<{
                     min={8}
                     value={props.form.filterLength}
                     invalid={props.form.filterLength !== "" && Number(props.form.filterLength) < 8}
-                    onValueChange={(value) => props.setForm("filterLength", value)}
+                    onValueChange={(value) => setField("filterLength", value)}
                     disabled={filterDisabled()}
                     title="Assign a positive integer (at least eight) to set the filter window length, default is 32."
                 />
@@ -161,7 +166,7 @@ const Settings: Component<{
                     step="any"
                     value={props.form.lowCut}
                     invalid={ifError(props.form.lowCut)}
-                    onValueChange={(value) => props.setForm("lowCut", value)}
+                    onValueChange={(value) => setField("lowCut", value)}
                     disabled={filterDisabled() || props.form.filterType === "lowpass"}
                     title="The low-cut frequency for highpass and bandpass filters, default is 0.01."
                 />
@@ -173,7 +178,7 @@ const Settings: Component<{
                     step="any"
                     value={props.form.highCut}
                     invalid={ifError(props.form.highCut)}
-                    onValueChange={(value) => props.setForm("highCut", value)}
+                    onValueChange={(value) => setField("highCut", value)}
                     disabled={filterDisabled() || props.form.filterType === "highpass"}
                     title="The high-cut frequency for lowpass and bandpass filters, default is 50."
                 />
@@ -182,7 +187,7 @@ const Settings: Component<{
                     label="Filter Type"
                     value={props.form.filterType}
                     options={filterOptions}
-                    onValueChange={(value) => props.setForm("filterType", value)}
+                    onValueChange={(value) => setField("filterType", value)}
                     disabled={filterDisabled()}
                 />
                 <SelectField
@@ -190,7 +195,7 @@ const Settings: Component<{
                     label="Window Type"
                     value={props.form.windowType}
                     options={windowOptions}
-                    onValueChange={(value) => props.setForm("windowType", value)}
+                    onValueChange={(value) => setField("windowType", value)}
                     disabled={filterDisabled()}
                 />
             </div>
@@ -200,7 +205,7 @@ const Settings: Component<{
                     id="chk-response-spectrum"
                     label="Compute Response Spectrum"
                     checked={props.form.withResponseSpectrum}
-                    onCheckedChange={(checked) => props.setForm("withResponseSpectrum", checked)}
+                    onCheckedChange={(checked) => setField("withResponseSpectrum", checked)}
                     title="Compute response spectra of the original waveform."
                 />
                 <TextField
@@ -211,7 +216,7 @@ const Settings: Component<{
                     step="any"
                     value={props.form.dampingRatio}
                     invalid={ifError(props.form.dampingRatio)}
-                    onValueChange={(value) => props.setForm("dampingRatio", value)}
+                    onValueChange={(value) => setField("dampingRatio", value)}
                     disabled={responseDisabled()}
                     title="Assign a positive damping ratio, default is 0.05."
                 />
@@ -223,7 +228,7 @@ const Settings: Component<{
                     step="any"
                     value={props.form.periodStep}
                     invalid={ifError(props.form.periodStep)}
-                    onValueChange={(value) => props.setForm("periodStep", value)}
+                    onValueChange={(value) => setField("periodStep", value)}
                     disabled={responseDisabled()}
                     title="The period interval for the response spectrum, default is 0.01."
                 />
@@ -235,18 +240,17 @@ const Settings: Component<{
                     step="any"
                     value={props.form.periodEnd}
                     invalid={ifError(props.form.periodEnd)}
-                    onValueChange={(value) => props.setForm("periodEnd", value)}
+                    onValueChange={(value) => setField("periodEnd", value)}
                     disabled={responseDisabled()}
                     title="The termination period for the response spectrum, default is 10."
                 />
                 <div class="process-buttons">
                     <button
-                        class="btn"
-                        classList={{ loading: props.loading }}
+                        class={{ btn: true, loading: props.loading }}
                         id="btn-process"
                         onClick={props.onProcess}
                         disabled={props.loading || !props.form.recordId.trim()}
-                        aria-busy={props.loading}
+                        aria-busy={props.loading ? "true" : "false"}
                     >
                         Process
                     </button>
@@ -276,81 +280,87 @@ const historyTrace = (record: ProcessResponse, x: number[], y: number[]): Plotly
 });
 
 const Waveform: Component<{ current: ProcessResponse; history: ProcessResponse[] }> = (props) => {
-    createEffect(async () => {
-        const traces: Plotly.Data[] = [];
+    createEffect(
+        () => ({ current: props.current, history: props.history, colors: plotPalette() }),
+        ({ current, history }) => {
+            const traces: Plotly.Data[] = [];
 
-        for (const record of props.history) {
-            if (!record.waveform?.length) continue;
+            for (const record of history) {
+                if (!record.waveform?.length) continue;
+                traces.push(
+                    historyTrace(
+                        record,
+                        record.waveform.map((_, index) => index * record.time_interval),
+                        record.waveform,
+                    ),
+                );
+            }
+
             traces.push(
-                historyTrace(
-                    record,
-                    record.waveform.map((_, index) => index * record.time_interval),
-                    record.waveform,
+                lineTrace(
+                    current,
+                    current.waveform.map((_, index) => index * current.time_interval),
+                    current.waveform,
                 ),
             );
-        }
 
-        traces.push(
-            lineTrace(
-                props.current,
-                props.current.waveform.map((_, index) => index * props.current.time_interval),
-                props.current.waveform,
-            ),
-        );
+            void Plotly.newPlot(
+                "time",
+                traces,
+                plotLayout(current.file_name, {
+                    xaxis: plotAxis("Time (s)"),
+                    yaxis: plotAxis("Acceleration (cm/s^2)"),
+                    showlegend: false,
+                }),
+                plotConfig,
+            );
 
-        await Plotly.newPlot(
-            "time",
-            traces,
-            plotLayout(props.current.file_name, {
-                xaxis: plotAxis("Time (s)"),
-                yaxis: plotAxis("Acceleration (cm/s^2)"),
-                showlegend: false,
-            }),
-            plotConfig,
-        );
-    });
-
-    onCleanup(() => Plotly.purge("time"));
+            return () => Plotly.purge("time");
+        },
+    );
 
     return <div id="time" class="panel plot" />;
 };
 
 const FrequencySpectrum: Component<{ current: ProcessResponse; history: ProcessResponse[]; logScale: boolean }> = (props) => {
-    createEffect(async () => {
-        const traces: Plotly.Data[] = [];
+    createEffect(
+        () => ({ current: props.current, history: props.history, logScale: props.logScale, colors: plotPalette() }),
+        ({ current, history, logScale }) => {
+            const traces: Plotly.Data[] = [];
 
-        for (const record of props.history) {
-            if (!record.spectrum?.length) continue;
+            for (const record of history) {
+                if (!record.spectrum?.length) continue;
+                traces.push(
+                    historyTrace(
+                        record,
+                        record.spectrum.map((_, index) => index * record.frequency_interval),
+                        record.spectrum,
+                    ),
+                );
+            }
+
             traces.push(
-                historyTrace(
-                    record,
-                    record.spectrum.map((_, index) => index * record.frequency_interval),
-                    record.spectrum,
+                lineTrace(
+                    current,
+                    current.spectrum.map((_, index) => index * current.frequency_interval),
+                    current.spectrum,
                 ),
             );
-        }
 
-        traces.push(
-            lineTrace(
-                props.current,
-                props.current.spectrum.map((_, index) => index * props.current.frequency_interval),
-                props.current.spectrum,
-            ),
-        );
+            void Plotly.newPlot(
+                "spectrum",
+                traces,
+                plotLayout(current.file_name, {
+                    xaxis: plotAxis("Frequency (Hz)"),
+                    yaxis: plotAxis("Acceleration (cm/s^2)", { type: logScale ? "log" : "linear" }),
+                    showlegend: false,
+                }),
+                plotConfig,
+            );
 
-        await Plotly.newPlot(
-            "spectrum",
-            traces,
-            plotLayout(props.current.file_name, {
-                xaxis: plotAxis("Frequency (Hz)"),
-                yaxis: plotAxis("Acceleration (cm/s^2)", { type: props.logScale ? "log" : "linear" }),
-                showlegend: false,
-            }),
-            plotConfig,
-        );
-    });
-
-    onCleanup(() => Plotly.purge("spectrum"));
+            return () => Plotly.purge("spectrum");
+        },
+    );
 
     return <div id="spectrum" class="panel plot" />;
 };
@@ -363,78 +373,86 @@ const accumulatedEnergy = (spectrum: number[]) => {
 };
 
 const EnergyAccumulation: Component<{ current: ProcessResponse; history: ProcessResponse[] }> = (props) => {
-    createEffect(async () => {
-        const traces: Plotly.Data[] = [];
+    createEffect(
+        () => ({ current: props.current, history: props.history, colors: plotPalette() }),
+        ({ current, history }) => {
+            const traces: Plotly.Data[] = [];
 
-        for (const record of props.history) {
-            if (!record.spectrum?.length) continue;
+            for (const record of history) {
+                if (!record.spectrum?.length) continue;
+                traces.push(
+                    historyTrace(
+                        record,
+                        record.spectrum.map((_, index) => index * record.frequency_interval),
+                        accumulatedEnergy(record.spectrum),
+                    ),
+                );
+            }
+
             traces.push(
-                historyTrace(
-                    record,
-                    record.spectrum.map((_, index) => index * record.frequency_interval),
-                    accumulatedEnergy(record.spectrum),
+                lineTrace(
+                    current,
+                    current.spectrum.map((_, index) => index * current.frequency_interval),
+                    accumulatedEnergy(current.spectrum),
                 ),
             );
-        }
 
-        traces.push(
-            lineTrace(
-                props.current,
-                props.current.spectrum.map((_, index) => index * props.current.frequency_interval),
-                accumulatedEnergy(props.current.spectrum),
-            ),
-        );
+            void Plotly.newPlot(
+                "energy",
+                traces,
+                plotLayout(current.file_name, {
+                    xaxis: plotAxis("Frequency (Hz)"),
+                    yaxis: plotAxis("Accumulated Energy (%)"),
+                    showlegend: false,
+                }),
+                plotConfig,
+            );
 
-        await Plotly.newPlot(
-            "energy",
-            traces,
-            plotLayout(props.current.file_name, {
-                xaxis: plotAxis("Frequency (Hz)"),
-                yaxis: plotAxis("Accumulated Energy (%)"),
-                showlegend: false,
-            }),
-            plotConfig,
-        );
-    });
-
-    onCleanup(() => Plotly.purge("energy"));
+            return () => Plotly.purge("energy");
+        },
+    );
 
     return <div id="energy" class="panel plot" />;
 };
 
 const ResponseSpectrum: Component<{ current: ProcessResponse; history: ProcessResponse[] }> = (props) => {
-    createEffect(async () => {
-        const acceleration: Plotly.Data[] = [];
-        const velocity: Plotly.Data[] = [];
-        const displacement: Plotly.Data[] = [];
+    createEffect(
+        () => ({ current: props.current, history: props.history, colors: plotPalette() }),
+        ({ current, history }) => {
+            const acceleration: Plotly.Data[] = [];
+            const velocity: Plotly.Data[] = [];
+            const displacement: Plotly.Data[] = [];
 
-        for (const record of props.history) {
-            if (record.acceleration_spectrum?.length) acceleration.push(historyTrace(record, record.period, record.acceleration_spectrum));
-            if (record.velocity_spectrum?.length) velocity.push(historyTrace(record, record.period, record.velocity_spectrum));
-            if (record.displacement_spectrum?.length) displacement.push(historyTrace(record, record.period, record.displacement_spectrum));
-        }
+            for (const record of history) {
+                if (record.acceleration_spectrum?.length)
+                    acceleration.push(historyTrace(record, record.period, record.acceleration_spectrum));
+                if (record.velocity_spectrum?.length) velocity.push(historyTrace(record, record.period, record.velocity_spectrum));
+                if (record.displacement_spectrum?.length)
+                    displacement.push(historyTrace(record, record.period, record.displacement_spectrum));
+            }
 
-        acceleration.push(lineTrace(props.current, props.current.period, props.current.acceleration_spectrum));
-        velocity.push(lineTrace(props.current, props.current.period, props.current.velocity_spectrum));
-        displacement.push(lineTrace(props.current, props.current.period, props.current.displacement_spectrum));
+            acceleration.push(lineTrace(current, current.period, current.acceleration_spectrum));
+            velocity.push(lineTrace(current, current.period, current.velocity_spectrum));
+            displacement.push(lineTrace(current, current.period, current.displacement_spectrum));
 
-        const spectrumLayout = (title: string) =>
-            plotLayout(props.current.file_name, {
-                xaxis: plotAxis("Period (s)"),
-                yaxis: plotAxis(title),
-                showlegend: false,
-            });
+            const spectrumLayout = (title: string) =>
+                plotLayout(current.file_name, {
+                    xaxis: plotAxis("Period (s)"),
+                    yaxis: plotAxis(title),
+                    showlegend: false,
+                });
 
-        await Plotly.newPlot("a_spectrum", acceleration, spectrumLayout("Acceleration (cm/s^2)"), plotConfig);
-        await Plotly.newPlot("v_spectrum", velocity, spectrumLayout("Velocity (cm/s)"), plotConfig);
-        await Plotly.newPlot("u_spectrum", displacement, spectrumLayout("Displacement (cm)"), plotConfig);
-    });
+            void Plotly.newPlot("a_spectrum", acceleration, spectrumLayout("Acceleration (cm/s^2)"), plotConfig);
+            void Plotly.newPlot("v_spectrum", velocity, spectrumLayout("Velocity (cm/s)"), plotConfig);
+            void Plotly.newPlot("u_spectrum", displacement, spectrumLayout("Displacement (cm)"), plotConfig);
 
-    onCleanup(() => {
-        Plotly.purge("a_spectrum");
-        Plotly.purge("v_spectrum");
-        Plotly.purge("u_spectrum");
-    });
+            return () => {
+                Plotly.purge("a_spectrum");
+                Plotly.purge("v_spectrum");
+                Plotly.purge("u_spectrum");
+            };
+        },
+    );
 
     return <For each={["a_spectrum", "v_spectrum", "u_spectrum"]}>{(id) => <div id={id} class="panel plot" />}</For>;
 };
@@ -468,7 +486,7 @@ const Process: Component = () => {
     }
 
     function reset() {
-        setForm(defaultProcessForm());
+        setForm(() => defaultProcessForm());
         setResults([]);
         setError("");
     }

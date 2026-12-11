@@ -13,7 +13,8 @@
         "format": "prettier --write ."
     },
     "devDependencies": {
-        "@solidjs/testing-library": "^0.8.10",
+        "@solidjs/testing-library": "^1.0.0-rc.2",
+        "@solidjs/vite-plugin": "^3.0.1",
         "@types/leaflet": "^1.9.23",
         "@types/node": "^26.6.11",
         "@types/plotly.js-basic-dist-min": "^2.12.4",
@@ -21,18 +22,16 @@
         "prettier": "^3.10.2",
         "typescript": "^7.0.2",
         "vite": "^8.4.1",
-        "vite-plugin-solid": "^2.11.17",
         "vitest": "^5.1.2"
     },
     "dependencies": {
-        "@ark-ui/solid": "^5.40.1",
-        "@tanstack/solid-table": "^9.3.1",
+        "@solidjs/web": "^2.0.5",
         "axios": "^1.22.0",
         "highlight.js": "^11.12.0",
         "leaflet": "^1.9.4",
         "marked": "^18.4.0",
         "plotly.js-basic-dist-min": "^4.3.1",
-        "solid-js": "^1.9.20"
+        "solid-js": "^2.0.5"
     },
     "volta": {
         "node": "24.22.1"

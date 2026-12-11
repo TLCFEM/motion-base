@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { flush } from "solid-js";
 import { applyTheme, setTheme, storedTheme, theme, toggleTheme } from "../src/theme";
 
 afterEach(() => {
@@ -10,6 +11,7 @@ afterEach(() => {
 describe("theme", () => {
     it("persists and applies an explicit theme", () => {
         setTheme("dark");
+        flush();
         applyTheme(theme());
 
         expect(theme()).toBe("dark");
@@ -20,10 +22,13 @@ describe("theme", () => {
 
     it("toggles between light and dark", () => {
         setTheme("light");
+        flush();
         toggleTheme();
+        flush();
         expect(theme()).toBe("dark");
 
         toggleTheme();
+        flush();
         expect(theme()).toBe("light");
     });
 });

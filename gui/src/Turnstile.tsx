@@ -5,7 +5,7 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { Component, createSignal, onSettled, Show } from "solid-js";
 import { responseMessage, verify_turnstile_api } from "./api";
 import mb_logo from "./assets/logo.svg";
 import { theme } from "./theme";
@@ -119,11 +119,13 @@ const TurnstileGate: Component<{ onVerified: () => void }> = (props) => {
         resetWidget();
     }
 
-    onMount(() => void mountWidget());
+    onSettled(() => {
+        void mountWidget();
 
-    onCleanup(() => {
-        active = false;
-        if (api && widgetId()) api.remove(widgetId()!);
+        return () => {
+            active = false;
+            if (api && widgetId()) api.remove(widgetId()!);
+        };
     });
 
     return (
@@ -131,7 +133,7 @@ const TurnstileGate: Component<{ onVerified: () => void }> = (props) => {
             <section
                 class="turnstile-card"
                 aria-labelledby="turnstile-title"
-                aria-busy={status() === "loading" || status() === "verifying"}
+                aria-busy={status() === "loading" || status() === "verifying" ? "true" : "false"}
             >
                 <img class="turnstile-mark" src={mb_logo} alt="" aria-hidden="true" />
                 <h1 id="turnstile-title">Verify you are human</h1>

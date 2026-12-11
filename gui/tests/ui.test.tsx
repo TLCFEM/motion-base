@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { afterEach, describe, expect, it } from "vitest";
 import { CheckboxField, ErrorDialog, TextField } from "../src/ui";
 
@@ -13,6 +13,7 @@ describe("TextField", () => {
 
         const input = screen.getByLabelText("Station Code") as HTMLInputElement;
         fireEvent.input(input, { target: { value: "WTMC" } });
+        flush();
 
         expect(value()).toBe("WTMC");
     });
@@ -27,10 +28,12 @@ describe("CheckboxField", () => {
         const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
 
         fireEvent.click(checkbox);
+        flush();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(checked()).toBe(true);
 
         fireEvent.click(checkbox);
+        flush();
         await new Promise((resolve) => setTimeout(resolve, 0));
         expect(checked()).toBe(false);
     });
