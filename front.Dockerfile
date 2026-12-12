@@ -1,5 +1,3 @@
-# Build on glibc: @solidjs/compiler only ships glibc native binaries, and its
-# WASM fallback does not work under Bun on musl (Alpine).
 FROM oven/bun:debian AS build
 
 COPY gui /mb/gui
