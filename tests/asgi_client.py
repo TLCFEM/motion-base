@@ -19,7 +19,9 @@ from uuid import uuid4
 
 
 class ASGIResponse:
-    def __init__(self, status_code: int, headers: list[tuple[str, str]], content: bytes):
+    def __init__(
+        self, status_code: int, headers: list[tuple[str, str]], content: bytes
+    ):
         self.status_code = status_code
         self.headers = headers
         self.content = content
@@ -83,9 +85,7 @@ class ASGIClient:
         if body:
             request_headers.setdefault("content-length", str(len(body)))
 
-        parsed = urlsplit(
-            url if "://" in url else f"{self.base_url}/{url.lstrip('/')}"
-        )
+        parsed = urlsplit(url if "://" in url else f"{self.base_url}/{url.lstrip('/')}")
         scope = {
             "type": "http",
             "asgi": {"version": "3.0", "spec_version": "2.4"},

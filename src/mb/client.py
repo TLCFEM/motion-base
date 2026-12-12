@@ -250,7 +250,9 @@ class MBClient:
         return {"Authorization": f"Bearer {self._token.token}"}
 
     async def me(self):
-        result = await self.client.get(f"{self.host_url}/user/whoami", headers=await self._header())
+        result = await self.client.get(
+            f"{self.host_url}/user/whoami", headers=await self._header()
+        )
         if result.status != HTTPStatus.OK:
             raise RuntimeError("Failed to get user info.")
         return await result.json()
@@ -270,7 +272,9 @@ class MBClient:
             )
 
             async with self.semaphore:
-                result = await self.client.post(f"{self.host_url}/waveform", json=[str(record_id)])
+                result = await self.client.post(
+                    f"{self.host_url}/waveform", json=[str(record_id)]
+                )
                 self.current_download_size += 1
                 if result.status != HTTPStatus.OK:
                     self.print(
@@ -362,7 +366,10 @@ class MBClient:
             with open(path, "rb") as file:
                 form = aiohttp.FormData()
                 form.add_field(
-                    "archives", file, filename=base_name, content_type="multipart/form-data"
+                    "archives",
+                    file,
+                    filename=base_name,
+                    content_type="multipart/form-data",
                 )
 
                 async def _post():
