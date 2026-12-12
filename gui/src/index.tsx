@@ -6,7 +6,7 @@
 //  (at your option) any later version.
 
 /* @refresh reload */
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
 import "highlight.js/styles/monokai.css";
 import "./index.css";
 import App from "./App";

@@ -5,37 +5,44 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createEffect, createResource, createSignal, onCleanup } from "solid-js";
+import { Component, createEffect, createMemo, createSignal, Loading } from "solid-js";
 import Plotly from "plotly.js-basic-dist-min";
 import { AggregationItem, errorMessage, get_stats, getBaseUrl, http, setBaseUrl } from "./api";
 import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { DialogShell, TextField } from "./ui";
 
 const Histogram: Component<{ id: string; title: string; data: AggregationItem[]; scale: Plotly.AxisType }> = (props) => {
-    createEffect(async () => {
-        const accent = plotPalette().series[0];
+    createEffect(
+        () => ({
+            id: props.id,
+            title: props.title,
+            data: props.data,
+            scale: props.scale,
+            accent: plotPalette().series[0],
+        }),
+        ({ id, title, data, scale, accent }) => {
+            void Plotly.newPlot(
+                id,
+                [
+                    {
+                        x: data.map((item) => (item.key_as_string ? item.key_as_string.slice(0, 4) : item.key)),
+                        y: data.map((item) => item.doc_count),
+                        type: "bar",
+                        marker: { color: accent, line: { width: 0 } },
+                        opacity: 0.88,
+                    },
+                ],
+                plotLayout(`${title} Histogram`, {
+                    xaxis: plotAxis(title),
+                    yaxis: plotAxis("Counts", { type: scale }),
+                    bargap: 0.12,
+                }),
+                { ...plotConfig, displayModeBar: false },
+            );
 
-        await Plotly.newPlot(
-            props.id,
-            [
-                {
-                    x: props.data.map((item) => (item.key_as_string ? item.key_as_string.slice(0, 4) : item.key)),
-                    y: props.data.map((item) => item.doc_count),
-                    type: "bar",
-                    marker: { color: accent, line: { width: 0 } },
-                    opacity: 0.88,
-                },
-            ],
-            plotLayout(`${props.title} Histogram`, {
-                xaxis: plotAxis(props.title),
-                yaxis: plotAxis("Counts", { type: props.scale }),
-                bargap: 0.12,
-            }),
-            { ...plotConfig, displayModeBar: false },
-        );
-    });
-
-    onCleanup(() => Plotly.purge(props.id));
+            return () => Plotly.purge(id);
+        },
+    );
 
     return <div id={props.id} class="panel histogram" />;
 };
@@ -46,7 +53,7 @@ const ServerModal: Component<{ onConnected: () => void }> = (props) => {
     const [checking, setChecking] = createSignal(false);
     const [error, setError] = createSignal("");
 
-    const [stats] = createResource(open, (isOpen) => (isOpen ? get_stats() : Promise.resolve(null)));
+    const stats = createMemo(() => (open() ? get_stats() : Promise.resolve(null)));
 
     function show() {
         setServer(getBaseUrl());
@@ -90,12 +97,11 @@ const ServerModal: Component<{ onConnected: () => void }> = (props) => {
                         title="Base URL of the Motion Base API"
                     />
                     <button
-                        class="btn"
-                        classList={{ loading: checking() }}
+                        class={{ btn: true, loading: checking() }}
                         onClick={change}
                         disabled={checking()}
                         id="btn-change"
-                        aria-busy={checking()}
+                        aria-busy={checking() ? "true" : "false"}
                     >
                         Change
                     </button>
@@ -105,11 +111,13 @@ const ServerModal: Component<{ onConnected: () => void }> = (props) => {
                 </div>
                 {error() && <p class="error-text">{error()}</p>}
 
-                <div class="histograms">
-                    <Histogram id="year-hist" title="Year" data={stats()?.year.buckets ?? []} scale="log" />
-                    <Histogram id="magnitude-hist" title="Magnitude" data={stats()?.magnitude.buckets ?? []} scale="linear" />
-                    <Histogram id="pga-hist" title="PGA" data={stats()?.pga.buckets ?? []} scale="log" />
-                </div>
+                <Loading fallback={<p class="muted">Loading statistics…</p>}>
+                    <div class="histograms">
+                        <Histogram id="year-hist" title="Year" data={stats()?.year.buckets ?? []} scale="log" />
+                        <Histogram id="magnitude-hist" title="Magnitude" data={stats()?.magnitude.buckets ?? []} scale="linear" />
+                        <Histogram id="pga-hist" title="PGA" data={stats()?.pga.buckets ?? []} scale="log" />
+                    </div>
+                </Loading>
             </DialogShell>
         </>
     );

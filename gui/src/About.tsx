@@ -5,7 +5,7 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createResource, createSignal } from "solid-js";
+import { Component, createMemo, createSignal, Loading, Show } from "solid-js";
 import fastapi_logo from "./assets/fastapi.svg";
 import beanie_logo from "./assets/beanie.svg";
 import leaflet_logo from "./assets/leaflet.svg";
@@ -15,8 +15,6 @@ import plotly_logo from "./assets/plotly.svg";
 import scipy_logo from "./assets/scipy.svg";
 import solid_logo from "./assets/solid.svg";
 import taskiq_logo from "./assets/taskiq.svg";
-import ark_logo from "./assets/ark.svg";
-import tan_logo from "./assets/tanstack.svg";
 import { post_total_api, QueryConfig } from "./api";
 import { DialogShell } from "./ui";
 
@@ -28,10 +26,7 @@ const statsConfigs = (): QueryConfig[] => [
 
 const AboutModal: Component<{ online: boolean }> = (props) => {
     const [open, setOpen] = createSignal(false);
-    const [stats] = createResource(
-        () => props.online,
-        (online) => (online ? post_total_api(statsConfigs()) : Promise.resolve(null)),
-    );
+    const stats = createMemo(() => (props.online ? post_total_api(statsConfigs()) : Promise.resolve(null)));
 
     return (
         <>
@@ -49,13 +44,15 @@ const AboutModal: Component<{ online: boolean }> = (props) => {
                     <a href="https://github.com/TLCFEM/motion-base">github.com/TLCFEM/motion-base</a>.
                 </p>
 
-                {stats()?.length === 3 && (
-                    <p class="about-section">
-                        This server currently contains {stats()![0].toLocaleString()} records. Among them, {stats()![1].toLocaleString()}{" "}
-                        records have a magnitude greater than six and {stats()![2].toLocaleString()} records have a PGA greater than 100
-                        Gal.
-                    </p>
-                )}
+                <Loading fallback={null}>
+                    <Show when={stats()?.length === 3}>
+                        <p class="about-section">
+                            This server currently contains {stats()![0].toLocaleString()} records. Among them,{" "}
+                            {stats()![1].toLocaleString()} records have a magnitude greater than six and {stats()![2].toLocaleString()}{" "}
+                            records have a PGA greater than 100 Gal.
+                        </p>
+                    </Show>
+                </Loading>
 
                 <h3 class="about-section">Japan Database</h3>
                 <p>
@@ -96,12 +93,6 @@ const AboutModal: Component<{ online: boolean }> = (props) => {
                     </a>
                     <a href="https://plotly.com/javascript/">
                         <img src={plotly_logo} alt="Plotly" />
-                    </a>
-                    <a href="https://ark-ui.com/">
-                        <img src={ark_logo} alt="Ark UI" />
-                    </a>
-                    <a href="https://tanstack.com/table/">
-                        <img src={tan_logo} alt="TanStack Table" />
                     </a>
                 </div>
             </DialogShell>

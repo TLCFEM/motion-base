@@ -1,12 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
     buildProcessConfig,
     buildQueryConfig,
+    check_backend,
+    createDownloadLink,
     defaultProcessForm,
     emptyQueryForm,
+    errorMessage,
+    get_stats,
+    get_total_api,
+    getBaseUrl,
+    http,
     isNumeric,
     ifError,
+    jackpot_waveform_api,
+    post_total_api,
+    process_api,
+    query_api,
+    responseMessage,
     SeismicRecord,
+    setBaseUrl,
     toUTC,
 } from "../src/api";
 
@@ -165,5 +178,127 @@ describe("toUTC", () => {
     it("renders the wall-clock time as UTC", () => {
         const date = new Date(2016, 10, 13, 11, 2, 56);
         expect(toUTC(date)).toContain("13 Nov 2016 11:02:56 GMT");
+    });
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    setBaseUrl("http://127.0.0.1:8000");
+});
+
+describe("server configuration", () => {
+    it("normalises the base URL", () => {
+        expect(getBaseUrl()).toBe("http://127.0.0.1:8000");
+
+        setBaseUrl("  http://example.test/// ");
+        expect(getBaseUrl()).toBe("http://example.test");
+    });
+});
+
+describe("error messages", () => {
+    it("unwraps Error and string values", () => {
+        expect(errorMessage(new Error("boom"))).toBe("boom");
+        expect(errorMessage("plain")).toBe("plain");
+        expect(errorMessage(42)).toBe("Unknown error");
+    });
+
+    it("prefers an Axios response detail", () => {
+        expect(responseMessage({ isAxiosError: true, response: { data: { detail: "Invalid token" } } })).toBe("Invalid token");
+        expect(responseMessage({ isAxiosError: true, response: { data: {} } })).toBe("Unknown error");
+    });
+});
+
+describe("API wrappers", () => {
+    it("fetches the record total", async () => {
+        vi.spyOn(http, "get").mockResolvedValue({ data: { total: [123] } } as any);
+        await expect(get_total_api()).resolves.toBe(123);
+    });
+
+    it("maps query responses to SeismicRecord instances", async () => {
+        const post = vi.spyOn(http, "post").mockResolvedValue({ data: { records: [{ id: "a" }, { id: "b" }], pagination: {} } } as any);
+
+        const records = await query_api({ pagination: { page_size: 2 } });
+
+        expect(post).toHaveBeenCalledWith("/search", { pagination: { page_size: 2 } });
+        expect(records).toHaveLength(2);
+        expect(records[0]).toBeInstanceOf(SeismicRecord);
+        expect(records.map((record) => record.id)).toEqual(["a", "b"]);
+    });
+
+    it("fetches a jackpot record", async () => {
+        vi.spyOn(http, "get").mockResolvedValue({ data: { id: "lucky", waveform: [1, 2] } } as any);
+
+        const record = await jackpot_waveform_api();
+
+        expect(record).toBeInstanceOf(SeismicRecord);
+        expect(record.id).toBe("lucky");
+        expect(record.waveform).toEqual([1, 2]);
+    });
+
+    it("fetches statistics", async () => {
+        const stats = {
+            year: { buckets: [] as any[] },
+            magnitude: { buckets: [] as any[] },
+            pga: { buckets: [] as any[] },
+        };
+        vi.spyOn(http, "get").mockResolvedValue({ data: stats } as any);
+
+        await expect(get_stats()).resolves.toEqual(stats);
+    });
+
+    it("posts total queries", async () => {
+        const post = vi.spyOn(http, "post").mockResolvedValue({ data: { total: [1, 2, 3] } } as any);
+        const configs = [{ pagination: {} }];
+
+        await expect(post_total_api(configs)).resolves.toEqual([1, 2, 3]);
+        expect(post).toHaveBeenCalledWith("/total", configs);
+    });
+
+    it("encodes the record id when processing", async () => {
+        const post = vi.spyOn(http, "post").mockResolvedValue({ data: { id: "record 1", waveform: [1], process_config: {} } } as any);
+
+        const result = await process_api("record 1", { with_filter: true });
+
+        expect(post).toHaveBeenCalledWith("/process?record_id=record%201", { with_filter: true });
+        expect(result.id).toBe("record 1");
+        expect(result).toBeInstanceOf(SeismicRecord);
+        expect(result.process_config).toEqual({});
+    });
+});
+
+describe("createDownloadLink", () => {
+    it("serialises a record and drops empty values", async () => {
+        const createObjectURL = vi.fn((_blob: Blob) => "blob:mock");
+        (URL as any).createObjectURL = createObjectURL;
+
+        const element = createDownloadLink({ id: "a", waveform: [], missing: null, flag: false, nested: { gone: undefined } });
+
+        expect(element.tagName).toBe("A");
+        expect(element.href).toBe("blob:mock");
+
+        const blob = createObjectURL.mock.calls[0][0] as Blob;
+        expect(blob.type).toBe("application/json");
+        expect(JSON.parse(await blob.text())).toEqual({ id: "a", flag: false, nested: {} });
+
+        delete (URL as any).createObjectURL;
+    });
+});
+
+describe("check_backend", () => {
+    it("retries transient failures", async () => {
+        const get = vi
+            .spyOn(http, "get")
+            .mockRejectedValueOnce(new Error("offline"))
+            .mockResolvedValueOnce({ data: {} } as any);
+
+        await expect(check_backend(1, 0)).resolves.toBe(true);
+        expect(get).toHaveBeenCalledTimes(2);
+    });
+
+    it("gives up after exhausting retries", async () => {
+        const get = vi.spyOn(http, "get").mockRejectedValue(new Error("offline"));
+
+        await expect(check_backend(1, 0)).resolves.toBe(false);
+        expect(get).toHaveBeenCalledTimes(2);
     });
 });

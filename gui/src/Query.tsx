@@ -5,22 +5,9 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Pagination } from "@ark-ui/solid/pagination";
-import {
-    createColumnHelper,
-    createPaginatedRowModel,
-    createSortedRowModel,
-    createTable,
-    FlexRender,
-    PaginationState,
-    rowPaginationFeature,
-    rowSortingFeature,
-    SortingState,
-    tableFeatures,
-} from "@tanstack/solid-table";
 import L, { LatLng } from "leaflet";
-import { Component, createEffect, createSignal, For, on, onCleanup, onMount } from "solid-js";
-import { createStore, SetStoreFunction } from "solid-js/store";
+import { Component, createEffect, createMemo, createSignal, createStore, For, onSettled, type StoreSetter } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import {
     buildQueryConfig,
     createDownloadLink,
@@ -36,53 +23,55 @@ import {
 import { DefaultMap, epicenterIcon, selectedStationIcon, stationIcon, toLatLng } from "./Map";
 import { ErrorDialog, TextField } from "./ui";
 
-const features = tableFeatures({
-    rowSortingFeature,
-    rowPaginationFeature,
-    sortedRowModel: createSortedRowModel(),
-    paginatedRowModel: createPaginatedRowModel(),
-});
+interface Column {
+    id: string;
+    header: string;
+    value: (record: SeismicRecord) => unknown;
+    cell?: (record: SeismicRecord) => JSX.Element;
+    sortDescFirst?: boolean;
+}
 
-const columnHelper = createColumnHelper<typeof features, SeismicRecord>();
-
-const columns = columnHelper.columns([
-    columnHelper.accessor("id", { header: "ID" }),
-    columnHelper.accessor("magnitude", { header: "Magnitude" }),
-    columnHelper.accessor("maximum_acceleration", {
+const columns: Column[] = [
+    { id: "id", header: "ID", value: (record) => record.id },
+    { id: "magnitude", header: "Magnitude", value: (record) => record.magnitude, sortDescFirst: true },
+    {
+        id: "maximum_acceleration",
         header: "PGA (Gal)",
-        cell: (info) => Math.abs(info.getValue()).toFixed(2),
-    }),
-    columnHelper.accessor("depth", { header: "Depth (km)" }),
-    columnHelper.accessor("duration", {
+        value: (record) => record.maximum_acceleration,
+        cell: (record) => Math.abs(record.maximum_acceleration).toFixed(2),
+        sortDescFirst: true,
+    },
+    { id: "depth", header: "Depth (km)", value: (record) => record.depth, sortDescFirst: true },
+    {
+        id: "duration",
         header: "Duration (s)",
-        cell: (info) => Math.abs(info.getValue()).toFixed(2),
-    }),
-    columnHelper.accessor("event_time", {
-        header: "Event Time",
-        cell: (info) => toUTC(info.getValue()),
-    }),
-    columnHelper.accessor("station_code", {
-        header: "Station",
-        cell: (info) => info.getValue().toUpperCase(),
-    }),
-    columnHelper.accessor("direction", {
-        header: "Direction",
-        cell: (info) => info.getValue().toUpperCase(),
-    }),
-]);
+        value: (record) => record.duration,
+        cell: (record) => Math.abs(record.duration).toFixed(2),
+        sortDescFirst: true,
+    },
+    { id: "event_time", header: "Event Time", value: (record) => record.event_time.getTime(), cell: (record) => toUTC(record.event_time) },
+    { id: "station_code", header: "Station", value: (record) => record.station_code, cell: (record) => record.station_code.toUpperCase() },
+    { id: "direction", header: "Direction", value: (record) => record.direction, cell: (record) => record.direction.toUpperCase() },
+];
 
 const clampInteger = (value: string, min: number, max: number) =>
     value === "" ? "" : String(Math.min(max, Math.max(min, Math.round(Number(value)))));
 
 const Settings: Component<{
     form: QueryForm;
-    setForm: SetStoreFunction<QueryForm>;
+    setForm: StoreSetter<QueryForm>;
     loading: boolean;
     hasRecords: boolean;
     onSearch: () => void;
     onClear: () => void;
     onDownload: () => void;
 }> = (props) => {
+    const setField = <K extends keyof QueryForm>(key: K, value: QueryForm[K]) => {
+        props.setForm((draft) => {
+            draft[key] = value;
+        });
+    };
+
     return (
         <section class="panel query-settings">
             <div class="panel-body col">
@@ -93,7 +82,7 @@ const Settings: Component<{
                         type="number"
                         min={0}
                         value={props.form.pageNumber}
-                        onValueChange={(value) => props.setForm("pageNumber", clampInteger(value, 0, 1_000_000))}
+                        onValueChange={(value) => setField("pageNumber", clampInteger(value, 0, 1_000_000))}
                         disabled={props.loading}
                         title="The query results are paginated. Choose which page to fetch."
                     />
@@ -104,7 +93,7 @@ const Settings: Component<{
                         min={1}
                         max={1000}
                         value={props.form.pageSize}
-                        onValueChange={(value) => props.setForm("pageSize", value === "" ? "" : clampInteger(value, 1, 1000))}
+                        onValueChange={(value) => setField("pageSize", value === "" ? "" : clampInteger(value, 1, 1000))}
                         disabled={props.loading}
                         title="The number of records per page."
                     />
@@ -117,7 +106,7 @@ const Settings: Component<{
                         step="any"
                         value={props.form.minMagnitude}
                         invalid={ifError(props.form.minMagnitude)}
-                        onValueChange={(value) => props.setForm("minMagnitude", Number(value) > 10 ? "10" : value)}
+                        onValueChange={(value) => setField("minMagnitude", Number(value) > 10 ? "10" : value)}
                         disabled={props.loading}
                         title="The minimum magnitude of interest."
                     />
@@ -130,7 +119,7 @@ const Settings: Component<{
                         step="any"
                         value={props.form.maxMagnitude}
                         invalid={ifError(props.form.maxMagnitude)}
-                        onValueChange={(value) => props.setForm("maxMagnitude", Number(value) > 10 ? "10" : value)}
+                        onValueChange={(value) => setField("maxMagnitude", Number(value) > 10 ? "10" : value)}
                         disabled={props.loading}
                         title="The maximum magnitude of interest."
                     />
@@ -142,7 +131,7 @@ const Settings: Component<{
                         step="any"
                         value={props.form.minPGA}
                         invalid={ifError(props.form.minPGA)}
-                        onValueChange={(value) => props.setForm("minPGA", value)}
+                        onValueChange={(value) => setField("minPGA", value)}
                         disabled={props.loading}
                         title="The minimum PGA of interest."
                     />
@@ -154,7 +143,7 @@ const Settings: Component<{
                         step="any"
                         value={props.form.maxPGA}
                         invalid={ifError(props.form.maxPGA)}
-                        onValueChange={(value) => props.setForm("maxPGA", value)}
+                        onValueChange={(value) => setField("maxPGA", value)}
                         disabled={props.loading}
                         title="The maximum PGA of interest."
                     />
@@ -163,7 +152,7 @@ const Settings: Component<{
                         label="From"
                         type="date"
                         value={props.form.fromDate}
-                        onValueChange={(value) => props.setForm("fromDate", value)}
+                        onValueChange={(value) => setField("fromDate", value)}
                         disabled={props.loading}
                         title="The earliest event date."
                     />
@@ -172,7 +161,7 @@ const Settings: Component<{
                         label="To"
                         type="date"
                         value={props.form.toDate}
-                        onValueChange={(value) => props.setForm("toDate", value)}
+                        onValueChange={(value) => setField("toDate", value)}
                         disabled={props.loading}
                         title="The latest event date."
                     />
@@ -180,7 +169,7 @@ const Settings: Component<{
                         id="file-name"
                         label="File Name"
                         value={props.form.fileName}
-                        onValueChange={(value) => props.setForm("fileName", value)}
+                        onValueChange={(value) => setField("fileName", value)}
                         disabled={props.loading}
                         title="Regular expression to filter file names."
                     />
@@ -188,18 +177,17 @@ const Settings: Component<{
                         id="station-code"
                         label="Station Code"
                         value={props.form.stationCode}
-                        onValueChange={(value) => props.setForm("stationCode", value)}
+                        onValueChange={(value) => setField("stationCode", value)}
                         disabled={props.loading}
                         title="Regular expression to filter station codes."
                     />
                     <div class="settings-actions">
                         <button
-                            class="btn"
-                            classList={{ loading: props.loading }}
+                            class={{ btn: true, loading: props.loading }}
                             id="btn-search"
                             onClick={props.onSearch}
                             disabled={props.loading}
-                            aria-busy={props.loading}
+                            aria-busy={props.loading ? "true" : "false"}
                         >
                             Search
                         </button>
@@ -226,37 +214,47 @@ export const QueryTable: Component<{
     selected?: SeismicRecord;
     onSelect: (record: SeismicRecord) => void;
 }> = (props) => {
-    const [sorting, setSorting] = createSignal<SortingState>([]);
-    const [pagination, setPagination] = createSignal<PaginationState>({ pageIndex: 0, pageSize: 10 });
-
-    const table = createTable({
-        features,
-        columns,
-        get data() {
-            return props.records;
-        },
-        state: {
-            get sorting() {
-                return sorting();
-            },
-            get pagination() {
-                return pagination();
-            },
-        },
-        onSortingChange: setSorting,
-        onPaginationChange: setPagination,
-    });
+    const [sorting, setSorting] = createSignal<{ id: string; desc: boolean }>();
+    const [pagination, setPagination] = createSignal({ pageIndex: 0, pageSize: 10 });
 
     createEffect(
-        on(
-            () => props.records,
-            () => setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 })),
-            { defer: true },
-        ),
+        () => props.records,
+        () => {
+            setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
+        },
+        { defer: true },
     );
 
-    const pageCount = () => Math.max(1, table.getPageCount());
-    const page = () => Math.min(pagination().pageIndex + 1, pageCount());
+    const sortedRecords = createMemo(() => {
+        const order = sorting();
+        if (!order) return props.records;
+
+        const column = columns.find((candidate) => candidate.id === order.id);
+        if (!column) return props.records;
+
+        const direction = order.desc ? -1 : 1;
+        return [...props.records].sort((left, right) => {
+            const a = column.value(left);
+            const b = column.value(right);
+            if (a === b) return 0;
+            return (a > b ? 1 : -1) * direction;
+        });
+    });
+
+    const pageCount = createMemo(() => Math.max(1, Math.ceil(sortedRecords().length / pagination().pageSize)));
+    const pageIndex = () => Math.min(pagination().pageIndex, pageCount() - 1);
+    const page = () => pageIndex() + 1;
+    const rows = createMemo(() => {
+        const start = pageIndex() * pagination().pageSize;
+        return sortedRecords().slice(start, start + pagination().pageSize);
+    });
+
+    function goTo(index: number) {
+        setPagination((current) => ({
+            ...current,
+            pageIndex: Math.min(pageCount() - 1, Math.max(0, index)),
+        }));
+    }
 
     function changePageSize(delta: number) {
         setPagination((current) => ({
@@ -266,45 +264,37 @@ export const QueryTable: Component<{
         }));
     }
 
+    function toggleSort(column: Column) {
+        setSorting((current) => {
+            if (!current || current.id !== column.id) return { id: column.id, desc: column.sortDescFirst ?? false };
+            if (current.desc) return { id: column.id, desc: false };
+            return undefined;
+        });
+        setPagination((current) => ({ ...current, pageIndex: 0 }));
+    }
+
     return (
         <section class="panel query-table">
             <div class="table-wrap">
                 <table class="data">
                     <thead id="table-header">
-                        <For each={table.getHeaderGroups()}>
-                            {(headerGroup) => (
-                                <tr>
-                                    <For each={headerGroup.headers}>
-                                        {(header) => (
-                                            <th onClick={header.column.getToggleSortingHandler()}>
-                                                <FlexRender header={header} />
-                                                <span class="sort-mark">
-                                                    {header.column.getIsSorted() === "asc"
-                                                        ? "▲"
-                                                        : header.column.getIsSorted() === "desc"
-                                                          ? "▼"
-                                                          : ""}
-                                                </span>
-                                            </th>
-                                        )}
-                                    </For>
-                                </tr>
-                            )}
-                        </For>
+                        <tr>
+                            <For each={columns}>
+                                {(column) => (
+                                    <th onClick={() => toggleSort(column)}>
+                                        {column.header}
+                                        <span class="sort-mark">{sorting()?.id === column.id ? (sorting()!.desc ? "▼" : "▲") : ""}</span>
+                                    </th>
+                                )}
+                            </For>
+                        </tr>
                     </thead>
                     <tbody>
-                        <For each={table.getRowModel().rows}>
+                        <For each={rows()}>
                             {(row) => (
-                                <tr
-                                    classList={{ selected: props.selected?.id === row.original.id }}
-                                    onClick={() => props.onSelect(row.original)}
-                                >
-                                    <For each={row.getAllCells()}>
-                                        {(cell) => (
-                                            <td>
-                                                <FlexRender cell={cell} />
-                                            </td>
-                                        )}
+                                <tr class={{ selected: props.selected?.id === row.id }} onClick={() => props.onSelect(row)}>
+                                    <For each={columns}>
+                                        {(column) => <td>{column.cell ? column.cell(row) : String(column.value(row))}</td>}
                                     </For>
                                 </tr>
                             )}
@@ -336,21 +326,13 @@ export const QueryTable: Component<{
                     · {props.records.length} fetched
                 </span>
                 <span class="spacer" />
-                {/* Ark's count is the number of items; pageSize makes its page count match the table's. */}
-                <Pagination.Root
-                    class="pager"
-                    count={props.records.length}
-                    pageSize={pagination().pageSize}
-                    page={page()}
-                    siblingCount={1}
-                    onPageChange={(details) => table.setPageIndex(details.page - 1)}
-                >
-                    <Pagination.FirstTrigger class="page-btn" title="First page">
+                <div class="pager">
+                    <button class="page-btn" title="First page" onClick={() => goTo(0)}>
                         «
-                    </Pagination.FirstTrigger>
-                    <Pagination.PrevTrigger class="page-btn" title="Previous page">
+                    </button>
+                    <button class="page-btn" title="Previous page" onClick={() => goTo(pageIndex() - 1)}>
                         ‹
-                    </Pagination.PrevTrigger>
+                    </button>
                     <span
                         class="page-count"
                         title={`Page ${page()} of ${pageCount()}`}
@@ -359,13 +341,13 @@ export const QueryTable: Component<{
                     >
                         {page()} / {pageCount()}
                     </span>
-                    <Pagination.NextTrigger class="page-btn" title="Next page">
+                    <button class="page-btn" title="Next page" onClick={() => goTo(pageIndex() + 1)}>
                         ›
-                    </Pagination.NextTrigger>
-                    <Pagination.LastTrigger class="page-btn" title="Last page">
+                    </button>
+                    <button class="page-btn" title="Last page" onClick={() => goTo(pageCount() - 1)}>
                         »
-                    </Pagination.LastTrigger>
-                </Pagination.Root>
+                    </button>
+                </div>
             </div>
         </section>
     );
@@ -394,8 +376,7 @@ const QueryMap: Component<{
         return latitude;
     };
 
-    function updateArea() {
-        const current = map();
+    function updateArea(current = map()) {
         if (!current) return;
         const bounds = current.getBounds();
         const center = current.getCenter();
@@ -405,71 +386,79 @@ const QueryMap: Component<{
         });
     }
 
-    onMount(() => {
+    const handleMoveEnd = () => updateArea();
+
+    onSettled(() => {
         const current = DefaultMap("overview", new LatLng(-0.58725, 157.20725), 4);
         setMap(current);
-        updateArea();
-        current.on("moveend", updateArea);
+        updateArea(current);
+        current.on("moveend", handleMoveEnd);
+
+        return () => {
+            current.off("moveend", handleMoveEnd);
+            current.remove();
+        };
     });
 
-    createEffect(() => {
-        const current = map();
-        if (!current) return;
+    createEffect(
+        () => ({ current: map(), records: props.records }),
+        ({ current, records }) => {
+            if (!current) return;
 
-        for (const marker of stationMarkers.values()) marker.remove();
-        for (const marker of eventMarkers.values()) marker.remove();
-        stationMarkers.clear();
-        eventMarkers.clear();
-        eventIds.clear();
+            for (const marker of stationMarkers.values()) marker.remove();
+            for (const marker of eventMarkers.values()) marker.remove();
+            stationMarkers.clear();
+            eventMarkers.clear();
+            eventIds.clear();
 
-        for (const record of props.records) {
-            const stationKey = record.station_location.join(",");
-            const existingStation = stationMarkers.get(stationKey);
-            if (existingStation) {
-                existingStation.bindPopup(`Station Designation: ${record.station_code.toUpperCase()}`);
-            } else {
-                const marker = L.marker(toLatLng(record.station_location), { icon: stationIcon }).addTo(current);
-                marker.bindPopup(`Station Designation: ${record.station_code.toUpperCase()}`);
-                stationMarkers.set(stationKey, marker);
+            for (const record of records) {
+                const stationKey = record.station_location.join(",");
+                const existingStation = stationMarkers.get(stationKey);
+                if (existingStation) {
+                    existingStation.bindPopup(`Station Designation: ${record.station_code.toUpperCase()}`);
+                } else {
+                    const marker = L.marker(toLatLng(record.station_location), { icon: stationIcon }).addTo(current);
+                    marker.bindPopup(`Station Designation: ${record.station_code.toUpperCase()}`);
+                    stationMarkers.set(stationKey, marker);
+                }
+
+                const eventKey = record.event_location.join(",");
+                let ids = eventIds.get(eventKey);
+                if (!ids) {
+                    ids = new Set();
+                    eventIds.set(eventKey, ids);
+                }
+                ids.add(record.id);
+
+                const existingEvent = eventMarkers.get(eventKey);
+                if (existingEvent) {
+                    existingEvent.bindPopup([...ids].join("<br>"));
+                } else {
+                    const marker = L.marker(toLatLng(record.event_location), { icon: epicenterIcon }).addTo(current);
+                    marker.bindPopup([...ids].join("<br>"));
+                    eventMarkers.set(eventKey, marker);
+                }
             }
+        },
+    );
 
-            const eventKey = record.event_location.join(",");
-            let ids = eventIds.get(eventKey);
-            if (!ids) {
-                ids = new Set();
-                eventIds.set(eventKey, ids);
-            }
-            ids.add(record.id);
+    createEffect(
+        () => ({ current: map(), record: props.selected }),
+        ({ current, record }) => {
+            if (!current) return;
 
-            const existingEvent = eventMarkers.get(eventKey);
-            if (existingEvent) {
-                existingEvent.bindPopup([...ids].join("<br>"));
-            } else {
-                const marker = L.marker(toLatLng(record.event_location), { icon: epicenterIcon }).addTo(current);
-                marker.bindPopup([...ids].join("<br>"));
-                eventMarkers.set(eventKey, marker);
-            }
-        }
-    });
+            selectedMarker?.remove();
+            selectedMarker = undefined;
 
-    createEffect(() => {
-        const current = map();
-        const record = props.selected;
-        if (!current) return;
+            if (!record) return;
 
-        selectedMarker?.remove();
-        selectedMarker = undefined;
-
-        if (!record) return;
-
-        const location = toLatLng(record.station_location);
-        selectedMarker = L.marker(location, { icon: selectedStationIcon }).addTo(current);
-        selectedMarker.bindPopup(record.id);
-        selectedMarker.setZIndexOffset(9999);
-        current.flyTo(location, current.getZoom());
-    });
-
-    onCleanup(() => map()?.remove());
+            const location = toLatLng(record.station_location);
+            selectedMarker = L.marker(location, { icon: selectedStationIcon }).addTo(current);
+            selectedMarker.bindPopup(record.id);
+            selectedMarker.setZIndexOffset(9999);
+            current.flyTo(location, current.getZoom());
+        },
+    );
 
     return <div id="overview" class="panel map query-map" />;
 };
@@ -496,7 +485,7 @@ const QueryDatabase: Component = () => {
     }
 
     function clear() {
-        setForm(emptyQueryForm());
+        setForm(() => emptyQueryForm());
         setRecords([]);
         setSelected(undefined);
         setError("");
