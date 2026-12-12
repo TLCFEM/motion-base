@@ -66,10 +66,16 @@ export function loadTurnstile(): Promise<TurnstileApi> {
         const script = existing ?? document.createElement("script");
 
         const succeed = () => {
+            script.dataset.loaded = "true";
             if (window.turnstile) resolve(window.turnstile);
             else reject(new Error("Cloudflare Turnstile did not initialise."));
         };
         const fail = () => reject(new Error("Unable to load Cloudflare Turnstile."));
+
+        if (existing?.dataset.loaded === "true") {
+            fail();
+            return;
+        }
 
         script.addEventListener("load", succeed, { once: true });
         script.addEventListener("error", fail, { once: true });

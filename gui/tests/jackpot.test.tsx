@@ -70,6 +70,19 @@ describe("Jackpot", () => {
         await waitFor(() => expect(screen.getByText("rec-2")).toBeTruthy());
     });
 
+    it("reports failures and retries the fetch", async () => {
+        jackpot.mockRejectedValueOnce(new Error("Jackpot failed")).mockResolvedValueOnce(record("rec-2"));
+
+        render(() => <Jackpot />);
+
+        await waitFor(() => expect(screen.getByText("Jackpot failed")).toBeTruthy());
+
+        fireEvent.click(screen.getByText("Try again"));
+
+        await waitFor(() => expect(jackpot).toHaveBeenCalledTimes(2));
+        await waitFor(() => expect(screen.getByText("rec-2")).toBeTruthy());
+    });
+
     it("keeps at least one visualization enabled", async () => {
         jackpot.mockResolvedValue(record("rec-1"));
 
@@ -83,10 +96,16 @@ describe("Jackpot", () => {
         flush();
         expect(map.checked).toBe(false);
         expect(document.querySelector("#epicenter")).toBeNull();
+        expect(waveform.disabled).toBe(true);
 
         fireEvent.click(waveform);
         flush();
         expect(document.querySelector("#canvas")).toBeTruthy();
+
+        fireEvent.click(map);
+        flush();
+        expect(map.checked).toBe(true);
+        expect(waveform.disabled).toBe(false);
     });
 
     it("draws the waveform when one is returned", async () => {

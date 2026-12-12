@@ -12,11 +12,11 @@ import {
     buildQueryConfig,
     createDownloadLink,
     emptyQueryForm,
-    errorMessage,
     ifError,
     query_api,
     QueryArea,
     QueryForm,
+    responseMessage,
     SeismicRecord,
     toUTC,
 } from "./api";
@@ -26,7 +26,7 @@ import { ErrorDialog, TextField } from "./ui";
 interface Column {
     id: string;
     header: string;
-    value: (record: SeismicRecord) => unknown;
+    value: (record: SeismicRecord) => string | number;
     cell?: (record: SeismicRecord) => JSX.Element;
     sortDescFirst?: boolean;
 }
@@ -281,7 +281,16 @@ export const QueryTable: Component<{
                         <tr>
                             <For each={columns}>
                                 {(column) => (
-                                    <th onClick={() => toggleSort(column)}>
+                                    <th
+                                        onClick={() => toggleSort(column)}
+                                        tabindex={0}
+                                        aria-sort={sorting()?.id === column.id ? (sorting()!.desc ? "descending" : "ascending") : "none"}
+                                        onKeyDown={(event) => {
+                                            if (event.key !== "Enter" && event.key !== " ") return;
+                                            event.preventDefault();
+                                            toggleSort(column);
+                                        }}
+                                    >
                                         {column.header}
                                         <span class="sort-mark">{sorting()?.id === column.id ? (sorting()!.desc ? "▼" : "▲") : ""}</span>
                                     </th>
@@ -327,10 +336,10 @@ export const QueryTable: Component<{
                 </span>
                 <span class="spacer" />
                 <div class="pager">
-                    <button class="page-btn" title="First page" onClick={() => goTo(0)}>
+                    <button class="page-btn" title="First page" onClick={() => goTo(0)} disabled={pageIndex() === 0}>
                         «
                     </button>
-                    <button class="page-btn" title="Previous page" onClick={() => goTo(pageIndex() - 1)}>
+                    <button class="page-btn" title="Previous page" onClick={() => goTo(pageIndex() - 1)} disabled={pageIndex() === 0}>
                         ‹
                     </button>
                     <span
@@ -341,10 +350,20 @@ export const QueryTable: Component<{
                     >
                         {page()} / {pageCount()}
                     </span>
-                    <button class="page-btn" title="Next page" onClick={() => goTo(pageIndex() + 1)}>
+                    <button
+                        class="page-btn"
+                        title="Next page"
+                        onClick={() => goTo(pageIndex() + 1)}
+                        disabled={pageIndex() >= pageCount() - 1}
+                    >
                         ›
                     </button>
-                    <button class="page-btn" title="Last page" onClick={() => goTo(pageCount() - 1)}>
+                    <button
+                        class="page-btn"
+                        title="Last page"
+                        onClick={() => goTo(pageCount() - 1)}
+                        disabled={pageIndex() >= pageCount() - 1}
+                    >
                         »
                     </button>
                 </div>
@@ -365,16 +384,11 @@ const QueryMap: Component<{
     let selectedMarker: L.Marker | undefined;
 
     const normalizeLongitude = (longitude: number) => {
-        while (longitude < -180) longitude += 360;
-        while (longitude > 180) longitude -= 360;
-        return longitude;
+        if (!Number.isFinite(longitude)) return 0;
+        return ((((longitude + 180) % 360) + 360) % 360) - 180;
     };
 
-    const normalizeLatitude = (latitude: number) => {
-        while (latitude < -90) latitude += 180;
-        while (latitude > 90) latitude -= 180;
-        return latitude;
-    };
+    const normalizeLatitude = (latitude: number) => (Number.isFinite(latitude) ? Math.max(-90, Math.min(90, latitude)) : 0);
 
     function updateArea(current = map()) {
         if (!current) return;
@@ -478,7 +492,7 @@ const QueryDatabase: Component = () => {
         try {
             setRecords(await query_api(buildQueryConfig(form, area())));
         } catch (err) {
-            setError(errorMessage(err));
+            setError(responseMessage(err));
         } finally {
             setLoading(false);
         }

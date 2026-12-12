@@ -23,6 +23,18 @@ export const setBaseUrl = (url: string) => {
 export const errorMessage = (error: unknown) =>
     error instanceof Error ? error.message : typeof error === "string" ? error : "Unknown error";
 
+const DEFAULT_LOCATION = [13.4247317, 52.5068441];
+
+const toDate = (value: unknown) => {
+    const date = new Date((value as string | number | Date) || 0);
+    return Number.isNaN(date.getTime()) ? new Date(0) : date;
+};
+
+const toLocation = (value: unknown) =>
+    Array.isArray(value) && value.length >= 2 && value.slice(0, 2).every((coordinate) => Number.isFinite(coordinate))
+        ? value.slice(0, 2)
+        : [...DEFAULT_LOCATION];
+
 export class SeismicRecord {
     public endpoint = "";
     public id = "---";
@@ -69,11 +81,11 @@ export class SeismicRecord {
 
     constructor(data: any) {
         Object.assign(this, data);
-        this.record_time = new Date(data?.record_time || 0);
-        this.event_time = new Date(data?.event_time || 0);
-        this.last_update_time = new Date(data?.last_update_time || 0);
-        this.event_location = data?.event_location ?? [13.4247317, 52.5068441];
-        this.station_location = data?.station_location ?? [13.4247317, 52.5068441];
+        this.record_time = toDate(data?.record_time);
+        this.event_time = toDate(data?.event_time);
+        this.last_update_time = toDate(data?.last_update_time);
+        this.event_location = toLocation(data?.event_location);
+        this.station_location = toLocation(data?.station_location);
     }
 }
 
@@ -346,9 +358,9 @@ export function buildProcessConfig(form: ProcessForm): ProcessConfig {
     const upRatio = positiveNumber(form.upRatio);
     const downRatio = positiveNumber(form.downRatio);
     const filterLength = positiveNumber(form.filterLength);
-    if (upRatio > 1) config.up_ratio = Math.round(upRatio);
-    if (downRatio > 1) config.down_ratio = Math.round(downRatio);
-    if (filterLength > 8) config.filter_length = Math.round(filterLength);
+    if (upRatio !== undefined && upRatio > 1) config.up_ratio = Math.round(upRatio);
+    if (downRatio !== undefined && downRatio > 1) config.down_ratio = Math.round(downRatio);
+    if (filterLength !== undefined && filterLength > 8) config.filter_length = Math.round(filterLength);
 
     const lowCut = positiveNumber(form.lowCut);
     const highCut = positiveNumber(form.highCut);
@@ -421,6 +433,14 @@ export function createDownloadLink(obj: unknown) {
         { type: "application/json" },
     );
     element.href = URL.createObjectURL(file);
+    element.addEventListener(
+        "click",
+        () => {
+            const revoke = URL.revokeObjectURL;
+            if (typeof revoke === "function") setTimeout(() => revoke.call(URL, element.href), 0);
+        },
+        { once: true },
+    );
     return element;
 }
 

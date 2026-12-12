@@ -38,7 +38,7 @@ const cssValue = (name: string, fallback: string) => {
     return value || fallback;
 };
 
-export const plotPalette = () => {
+const computePalette = () => {
     const dark = theme() === "dark";
     const fallback = fallbackPalette(dark);
 
@@ -55,6 +55,19 @@ export const plotPalette = () => {
         series: fallback.series.map((color, index) => cssValue(`--series-${index + 1}`, color)),
         font: cssValue("--font", fallback.font),
     };
+};
+
+let cachedTheme: string | undefined;
+let cachedPalette: ReturnType<typeof computePalette> | undefined;
+
+export const plotPalette = () => {
+    const current = theme();
+    if (current !== cachedTheme || !cachedPalette) {
+        cachedPalette = computePalette();
+        cachedTheme = current;
+    }
+
+    return cachedPalette;
 };
 
 export const plotAxis = (title: string, extra: Partial<Axis> = {}): Partial<Axis> => {

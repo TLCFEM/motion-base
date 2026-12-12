@@ -194,6 +194,51 @@ describe("DialogShell", () => {
 
         expect(onOpenChange).toHaveBeenCalledWith(false);
     });
+
+    it("closes on Escape and locks body scrolling while open", async () => {
+        const [open, setOpen] = createSignal(true);
+        const onOpenChange = vi.fn((value: boolean) => setOpen(value));
+
+        render(() => (
+            <DialogShell open={open()} onOpenChange={onOpenChange} title="Escape">
+                <p>Escape test</p>
+            </DialogShell>
+        ));
+
+        flush();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(document.body.style.overflow).toBe("hidden");
+
+        fireEvent.keyDown(document, { key: "Escape" });
+        flush();
+
+        expect(onOpenChange).toHaveBeenCalledWith(false);
+        expect(screen.queryByText("Escape test")).toBeNull();
+        expect(document.body.style.overflow).toBe("");
+    });
+
+    it("keeps tab focus inside the dialog", async () => {
+        render(() => (
+            <DialogShell open={true} onOpenChange={() => undefined} title="Focus">
+                <button>Inner</button>
+            </DialogShell>
+        ));
+
+        flush();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const close = screen.getByTitle("Close");
+        const inner = screen.getByText("Inner");
+
+        close.focus();
+        fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+        expect(document.activeElement).toBe(inner);
+
+        inner.focus();
+        fireEvent.keyDown(document, { key: "Tab" });
+        expect(document.activeElement).toBe(close);
+    });
 });
 
 describe("ErrorDialog", () => {

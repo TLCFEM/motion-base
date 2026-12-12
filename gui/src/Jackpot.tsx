@@ -5,10 +5,10 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createEffect, createMemo, createSignal, For, isPending, Loading, onSettled, refresh } from "solid-js";
+import { Component, createEffect, createMemo, createSignal, Errored, For, isPending, Loading, onSettled, refresh } from "solid-js";
 import L, { LatLng } from "leaflet";
 import Plotly from "plotly.js-basic-dist-min";
-import { jackpot_waveform_api, SeismicRecord, toUTC } from "./api";
+import { jackpot_waveform_api, responseMessage, SeismicRecord, toUTC } from "./api";
 import { DefaultMap, epicenterIcon, stationIcon, toLatLng } from "./Map";
 import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { CheckboxField } from "./ui";
@@ -73,6 +73,7 @@ const MetadataCard: Component<{
                     name="chk-map"
                     label="Map"
                     checked={props.withMap}
+                    disabled={props.withMap && !props.withWaveform}
                     title="Show the event and station locations"
                     onCheckedChange={(checked) => (checked || props.withWaveform) && props.setWithMap(checked)}
                 />
@@ -81,6 +82,7 @@ const MetadataCard: Component<{
                     name="chk-waveform"
                     label="Waveform"
                     checked={props.withWaveform}
+                    disabled={props.withWaveform && !props.withMap}
                     title="Show the waveform"
                     onCheckedChange={(checked) => (checked || props.withMap) && props.setWithWaveform(checked)}
                 />
@@ -168,27 +170,46 @@ const Jackpot: Component = () => {
     const [withWaveform, setWithWaveform] = createSignal(true);
 
     return (
-        <Loading
-            fallback={
+        <Errored
+            fallback={(err, reset) => (
                 <div class="jackpot-layout">
-                    <div class="panel jackpot-meta">Loading record…</div>
+                    <div class="panel jackpot-meta">
+                        <p class="error-text">{responseMessage(err())}</p>
+                        <button
+                            class="btn"
+                            onClick={() => {
+                                reset();
+                                void refresh(record);
+                            }}
+                        >
+                            Try again
+                        </button>
+                    </div>
                 </div>
-            }
+            )}
         >
-            <div class="jackpot-layout">
-                <MetadataCard
-                    record={record()}
-                    loading={isPending(() => record())}
-                    onNext={() => void refresh(record)}
-                    withMap={withMap()}
-                    withWaveform={withWaveform()}
-                    setWithMap={setWithMap}
-                    setWithWaveform={setWithWaveform}
-                />
-                {withMap() && <Epicenter record={record()} class="jackpot-plot" />}
-                {withWaveform() && <Waveform record={record()} class="jackpot-wave" />}
-            </div>
-        </Loading>
+            <Loading
+                fallback={
+                    <div class="jackpot-layout">
+                        <div class="panel jackpot-meta">Loading record…</div>
+                    </div>
+                }
+            >
+                <div class="jackpot-layout">
+                    <MetadataCard
+                        record={record()}
+                        loading={isPending(() => record())}
+                        onNext={() => void refresh(record)}
+                        withMap={withMap()}
+                        withWaveform={withWaveform()}
+                        setWithMap={setWithMap}
+                        setWithWaveform={setWithWaveform}
+                    />
+                    {withMap() && <Epicenter record={record()} class="jackpot-plot" />}
+                    {withWaveform() && <Waveform record={record()} class="jackpot-wave" />}
+                </div>
+            </Loading>
+        </Errored>
     );
 };
 

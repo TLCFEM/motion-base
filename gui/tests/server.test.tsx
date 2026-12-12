@@ -33,13 +33,24 @@ describe("ServerModal", () => {
     it("loads and renders server statistics when opened", async () => {
         stats.mockResolvedValue(sampleStats);
 
-        const { container } = render(() => <ServerModal onConnected={() => undefined} />);
+        render(() => <ServerModal onConnected={() => undefined} />);
         fireEvent.click(screen.getByText("Change Server"));
         flush();
 
         expect(screen.getByRole("dialog").getAttribute("aria-label")).toBe("Server");
         await waitFor(() => expect(document.querySelectorAll(".histogram")).toHaveLength(3));
         expect(stats).toHaveBeenCalledTimes(1);
+    });
+
+    it("reports statistics failures inside the dialog", async () => {
+        stats.mockRejectedValue(new Error("stats unavailable"));
+
+        render(() => <ServerModal onConnected={() => undefined} />);
+        fireEvent.click(screen.getByText("Change Server"));
+        flush();
+
+        await waitFor(() => expect(screen.getByText("No statistics available.")).toBeTruthy());
+        expect(screen.getByRole("dialog")).toBeTruthy();
     });
 
     it("switches to a reachable server and reports the connection", async () => {

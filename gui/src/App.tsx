@@ -7,7 +7,20 @@
 
 import { marked } from "marked";
 import hljs from "highlight.js/lib/common";
-import { Component, createEffect, createMemo, createSignal, Loading, Match, onSettled, Show, Switch } from "solid-js";
+import {
+    Component,
+    createEffect,
+    createMemo,
+    createSignal,
+    Errored,
+    For,
+    Loading,
+    Match,
+    onSettled,
+    refresh,
+    Show,
+    Switch,
+} from "solid-js";
 import AboutModal from "./About";
 import { check_backend, get_total_api } from "./api";
 import mb_logo from "./assets/logo.svg";
@@ -38,14 +51,24 @@ const MarkdownBody: Component<{ html: string }> = (props) => {
 const MarkdownContent: Component<{ src: string }> = (props) => {
     const content = createMemo(async () => {
         const response = await fetch(`./${props.src}`);
+        if (!response.ok) throw new Error(`Unable to load ${props.src} (${response.status})`);
+
         const text = (await response.text()).replace(/\(client_files\//g, "(./client_files/");
         return marked.parse(text) as string;
     });
 
     return (
-        <Loading fallback={<div class="markdown" />}>
-            <MarkdownBody html={content() ?? ""} />
-        </Loading>
+        <Errored
+            fallback={
+                <div class="markdown">
+                    <p class="error-text">Unable to load the documentation.</p>
+                </div>
+            }
+        >
+            <Loading fallback={<div class="markdown" />}>
+                <MarkdownBody html={content() ?? ""} />
+            </Loading>
+        </Errored>
     );
 };
 
@@ -61,7 +84,7 @@ const MainApp: Component = () => {
     const [mode, setMode] = createSignal<Mode>("brief");
     const [online, setOnline] = createSignal<boolean>();
     const isOnline = () => online() === true;
-    const total = createMemo(() => (isOnline() ? get_total_api() : Promise.resolve(0)));
+    const total = createMemo(() => (isOnline() ? get_total_api().catch(() => undefined) : Promise.resolve(0)));
 
     createEffect(
         () => check_backend(),
@@ -79,7 +102,7 @@ const MainApp: Component = () => {
     const subtitle = () => {
         if (!isOnline()) return "Server unavailable";
         const count = total();
-        return count === undefined ? "Motion Base" : `${count.toLocaleString()} records`;
+        return count === undefined ? "Record count unavailable" : `${count.toLocaleString()} records`;
     };
 
     return (
@@ -89,23 +112,27 @@ const MainApp: Component = () => {
                     <img class="brand-mark" src={mb_logo} alt="" aria-hidden="true" />
                     <strong>Motion Base</strong>
                     <span class={{ online: isOnline(), offline: online() === false }}>
-                        <Show when={isOnline()} fallback="Server unavailable">
-                            <Loading fallback="Loading records…">{subtitle()}</Loading>
+                        <Show when={online() !== undefined} fallback="Checking server…">
+                            <Show when={isOnline()} fallback="Server unavailable">
+                                <Loading fallback="Loading records…">{subtitle()}</Loading>
+                            </Show>
                         </Show>
                     </span>
                 </div>
                 <nav class="nav" aria-label="Application sections">
-                    {tabs.map((tab) => (
-                        <button
-                            class="tab"
-                            data-selected={mode() === tab.value ? "true" : undefined}
-                            disabled={tab.value !== "brief" && tab.value !== "scripting" && !isOnline()}
-                            title={tab.title}
-                            onClick={() => setMode(tab.value)}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
+                    <For each={tabs}>
+                        {(tab) => (
+                            <button
+                                class="tab"
+                                data-selected={mode() === tab.value ? "true" : undefined}
+                                disabled={tab.value !== "brief" && tab.value !== "scripting" && !isOnline()}
+                                title={tab.title}
+                                onClick={() => setMode(tab.value)}
+                            >
+                                {tab.label}
+                            </button>
+                        )}
+                    </For>
                 </nav>
                 <div class="header-actions">
                     <label class="theme-switch" data-state={theme() === "dark" ? "checked" : "unchecked"} title="Toggle dark theme">
@@ -124,7 +151,12 @@ const MainApp: Component = () => {
                         <span class="theme-switch-label">Dark</span>
                     </label>
                     <AboutModal online={isOnline()} />
-                    <ServerModal onConnected={() => setOnline(true)} />
+                    <ServerModal
+                        onConnected={() => {
+                            setOnline(true);
+                            void refresh(total);
+                        }}
+                    />
                 </div>
             </header>
 

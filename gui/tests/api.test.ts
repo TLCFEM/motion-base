@@ -46,6 +46,20 @@ describe("SeismicRecord", () => {
         expect(record.event_location).toEqual([173.02, -42.69]);
         expect(record.station_location).toEqual([173.054, -42.619]);
     });
+
+    it("falls back for malformed dates and locations", () => {
+        const record = new SeismicRecord({
+            event_time: "not-a-date",
+            record_time: null,
+            event_location: [],
+            station_location: [173.054, "north"],
+        });
+
+        expect(record.event_time.getTime()).toBe(0);
+        expect(record.record_time.getTime()).toBe(0);
+        expect(record.event_location).toEqual([13.4247317, 52.5068441]);
+        expect(record.station_location).toEqual([13.4247317, 52.5068441]);
+    });
 });
 
 describe("query helpers", () => {

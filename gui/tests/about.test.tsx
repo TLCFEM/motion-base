@@ -55,4 +55,15 @@ describe("AboutModal", () => {
 
         expect(screen.queryByRole("dialog")).toBeNull();
     });
+
+    it("reports statistics failures without breaking the dialog", async () => {
+        totals.mockRejectedValue(new Error("stats unavailable"));
+
+        render(() => <AboutModal online={true} />);
+        fireEvent.click(screen.getByText("About"));
+        flush();
+
+        await waitFor(() => expect(screen.getByText("Statistics unavailable.")).toBeTruthy());
+        expect(screen.getByRole("dialog")).toBeTruthy();
+    });
 });

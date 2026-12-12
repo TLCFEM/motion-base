@@ -79,8 +79,11 @@ export function watchSystemTheme(): () => void {
         if (followsSystem()) setThemeSignal(event.matches ? "dark" : "light");
     };
 
-    query.addEventListener?.("change", update);
+    if (query.addEventListener) query.addEventListener("change", update);
+    else query.addListener?.(update);
+
     return () => {
-        query.removeEventListener?.("change", update);
+        if (query.removeEventListener) query.removeEventListener("change", update);
+        else query.removeListener?.(update);
     };
 }

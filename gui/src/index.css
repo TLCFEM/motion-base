@@ -716,73 +716,6 @@ a:hover {
     cursor: not-allowed;
 }
 
-.select-control {
-    position: relative;
-    display: flex;
-    align-items: center;
-}
-
-.select-trigger {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    padding-right: 1.7rem;
-    text-align: left;
-    cursor: pointer;
-}
-
-.select-chevron {
-    position: absolute;
-    right: 0.65rem;
-    color: var(--muted);
-    font-size: var(--text-sm);
-    pointer-events: none;
-}
-
-.select-content {
-    z-index: 200;
-    min-width: var(--reference-width, 10rem);
-    max-height: 16rem;
-    overflow: auto;
-    padding: 0.3rem;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-lg);
-}
-
-.select-item {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.36rem 0.5rem;
-    border-radius: var(--radius-sm);
-    color: var(--text-soft);
-    font-size: var(--text-sm);
-    cursor: pointer;
-}
-
-.select-item[data-highlighted] {
-    background: var(--primary-wash);
-    color: var(--primary-strong);
-}
-
-.select-item[data-state="checked"] {
-    color: var(--primary-strong);
-    font-weight: 600;
-}
-
-.select-item[data-disabled] {
-    opacity: 0.5;
-    cursor: not-allowed;
-}
-
-.select-item-check {
-    font-size: var(--text-2xs);
-}
-
 .btn.loading {
     position: relative;
     display: inline-flex;
@@ -1141,6 +1074,11 @@ table.data thead th:hover {
     color: var(--primary-strong);
 }
 
+table.data thead th:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+}
+
 table.data tbody td {
     padding: 0.5rem 0.55rem;
     border-bottom: 1px solid var(--border-soft);
@@ -1243,15 +1181,14 @@ table.data tbody tr.selected td {
         box-shadow 0.14s ease;
 }
 
-.page-btn:hover:not([data-selected]) {
+.page-btn:hover:not(:disabled) {
     background: var(--surface-hover);
     color: var(--text);
 }
 
-.page-btn[data-selected] {
-    background: var(--inverse);
-    color: var(--on-inverse);
-    box-shadow: var(--shadow-selected);
+.page-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
 }
 
 /* Process ----------------------------------------------------------------- */

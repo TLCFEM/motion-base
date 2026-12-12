@@ -109,7 +109,7 @@ Adding another national database only requires a new parser — contributions ar
 
 | Layer | Technology |
 | --- | --- |
-| Web UI | SolidJS, Leaflet, Plotly, TanStack Table |
+| Web UI | SolidJS, Leaflet, Plotly |
 | API | FastAPI, Pydantic |
 | Storage | MongoDB for records, Elasticsearch for search and aggregations, S3-compatible cache |
 | Background jobs | Taskiq with RabbitMQ |

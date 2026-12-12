@@ -5,9 +5,9 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createEffect, createMemo, createSignal, Loading } from "solid-js";
+import { Component, createEffect, createMemo, createSignal, Loading, Show } from "solid-js";
 import Plotly from "plotly.js-basic-dist-min";
-import { AggregationItem, errorMessage, get_stats, getBaseUrl, http, setBaseUrl } from "./api";
+import { AggregationItem, get_stats, getBaseUrl, http, responseMessage, setBaseUrl } from "./api";
 import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { DialogShell, TextField } from "./ui";
 
@@ -53,7 +53,7 @@ const ServerModal: Component<{ onConnected: () => void }> = (props) => {
     const [checking, setChecking] = createSignal(false);
     const [error, setError] = createSignal("");
 
-    const stats = createMemo(() => (open() ? get_stats() : Promise.resolve(null)));
+    const stats = createMemo(() => (open() ? get_stats().catch(() => null) : Promise.resolve(null)));
 
     function show() {
         setServer(getBaseUrl());
@@ -76,7 +76,7 @@ const ServerModal: Component<{ onConnected: () => void }> = (props) => {
             props.onConnected();
             setOpen(false);
         } catch (err) {
-            setError(errorMessage(err) || "Target server is not reachable.");
+            setError(responseMessage(err) || "Target server is not reachable.");
         } finally {
             setChecking(false);
         }
@@ -112,11 +112,13 @@ const ServerModal: Component<{ onConnected: () => void }> = (props) => {
                 {error() && <p class="error-text">{error()}</p>}
 
                 <Loading fallback={<p class="muted">Loading statistics…</p>}>
-                    <div class="histograms">
-                        <Histogram id="year-hist" title="Year" data={stats()?.year.buckets ?? []} scale="log" />
-                        <Histogram id="magnitude-hist" title="Magnitude" data={stats()?.magnitude.buckets ?? []} scale="linear" />
-                        <Histogram id="pga-hist" title="PGA" data={stats()?.pga.buckets ?? []} scale="log" />
-                    </div>
+                    <Show when={stats()} fallback={<p class="muted">No statistics available.</p>}>
+                        <div class="histograms">
+                            <Histogram id="year-hist" title="Year" data={stats()!.year.buckets} scale="log" />
+                            <Histogram id="magnitude-hist" title="Magnitude" data={stats()!.magnitude.buckets} scale="linear" />
+                            <Histogram id="pga-hist" title="PGA" data={stats()!.pga.buckets} scale="log" />
+                        </div>
+                    </Show>
                 </Loading>
             </DialogShell>
         </>

@@ -5,7 +5,7 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { For } from "solid-js";
+import { createEffect, For } from "solid-js";
 import { Portal, type JSX } from "@solidjs/web";
 
 export interface TextFieldProps {
@@ -130,13 +130,72 @@ export interface DialogShellProps {
 }
 
 export function DialogShell(props: DialogShellProps) {
+    let dialog: HTMLDivElement | undefined;
+
+    createEffect(
+        () => props.open,
+        (open) => {
+            if (!open) return;
+
+            const previouslyFocused = document.activeElement as HTMLElement | null;
+            const previousOverflow = document.body.style.overflow;
+            const focusableSelector =
+                'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+            const onKeyDown = (event: KeyboardEvent) => {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    props.onOpenChange(false);
+                    return;
+                }
+
+                if (event.key !== "Tab" || !dialog) return;
+
+                const focusable = [...dialog.querySelectorAll<HTMLElement>(focusableSelector)];
+                if (!focusable.length) {
+                    event.preventDefault();
+                    dialog.focus();
+                    return;
+                }
+
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                const active = document.activeElement;
+
+                if (event.shiftKey && (active === first || active === dialog)) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && (active === last || active === dialog)) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            };
+
+            document.addEventListener("keydown", onKeyDown);
+            document.body.style.overflow = "hidden";
+            queueMicrotask(() => dialog?.focus());
+
+            return () => {
+                document.removeEventListener("keydown", onKeyDown);
+                document.body.style.overflow = previousOverflow;
+                previouslyFocused?.focus?.();
+            };
+        },
+    );
+
     return (
         <Portal>
             {props.open && (
                 <>
                     <div class="modal-backdrop" onClick={() => props.onOpenChange(false)} />
                     <div class="modal-positioner">
-                        <div class={`modal modal-${props.size ?? "md"}`} role="dialog" aria-modal="true" aria-label={props.title}>
+                        <div
+                            ref={dialog}
+                            class={`modal modal-${props.size ?? "md"}`}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label={props.title}
+                            tabindex={-1}
+                        >
                             <header class="modal-head">
                                 <h2 class="modal-title">{props.title}</h2>
                                 <button class="icon-btn" aria-label="Close" title="Close" onClick={() => props.onOpenChange(false)}>

@@ -5,7 +5,7 @@
 //  the Free Software Foundation, either version 3 of the License, or
 //  (at your option) any later version.
 
-import { Component, createMemo, createSignal, Loading, Show } from "solid-js";
+import { Component, createMemo, createSignal, Errored, Loading, Show } from "solid-js";
 import fastapi_logo from "./assets/fastapi.svg";
 import beanie_logo from "./assets/beanie.svg";
 import leaflet_logo from "./assets/leaflet.svg";
@@ -26,7 +26,8 @@ const statsConfigs = (): QueryConfig[] => [
 
 const AboutModal: Component<{ online: boolean }> = (props) => {
     const [open, setOpen] = createSignal(false);
-    const stats = createMemo(() => (props.online ? post_total_api(statsConfigs()) : Promise.resolve(null)));
+    const stats = createMemo(() => (props.online && open() ? post_total_api(statsConfigs()) : Promise.resolve(null)));
+    const counts = () => stats() ?? [];
 
     return (
         <>
@@ -44,15 +45,17 @@ const AboutModal: Component<{ online: boolean }> = (props) => {
                     <a href="https://github.com/TLCFEM/motion-base">github.com/TLCFEM/motion-base</a>.
                 </p>
 
-                <Loading fallback={null}>
-                    <Show when={stats()?.length === 3}>
-                        <p class="about-section">
-                            This server currently contains {stats()![0].toLocaleString()} records. Among them,{" "}
-                            {stats()![1].toLocaleString()} records have a magnitude greater than six and {stats()![2].toLocaleString()}{" "}
-                            records have a PGA greater than 100 Gal.
-                        </p>
-                    </Show>
-                </Loading>
+                <Errored fallback={<p class="muted">Statistics unavailable.</p>}>
+                    <Loading fallback={null}>
+                        <Show when={counts().length === 3}>
+                            <p class="about-section">
+                                This server currently contains {counts()[0].toLocaleString()} records. Among them,{" "}
+                                {counts()[1].toLocaleString()} records have a magnitude greater than six and {counts()[2].toLocaleString()}{" "}
+                                records have a PGA greater than 100 Gal.
+                            </p>
+                        </Show>
+                    </Loading>
+                </Errored>
 
                 <h3 class="about-section">Japan Database</h3>
                 <p>

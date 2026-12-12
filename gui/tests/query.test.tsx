@@ -39,7 +39,17 @@ describe("QueryTable pagination", () => {
     it("reaches every fetched record through the table pages", async () => {
         const { container, ids } = setup(500);
 
-        fireEvent.click(screen.getByTitle("Next page"));
+        const first = () => screen.getByTitle("First page") as HTMLButtonElement;
+        const previous = () => screen.getByTitle("Previous page") as HTMLButtonElement;
+        const next = () => screen.getByTitle("Next page") as HTMLButtonElement;
+        const last = () => screen.getByTitle("Last page") as HTMLButtonElement;
+
+        expect(first().disabled).toBe(true);
+        expect(previous().disabled).toBe(true);
+        expect(next().disabled).toBe(false);
+        expect(last().disabled).toBe(false);
+
+        fireEvent.click(next());
         flush();
         await tick();
         expect(ids()[0]).toBe("record-10");
@@ -50,6 +60,14 @@ describe("QueryTable pagination", () => {
         await tick();
         expect(container.querySelectorAll("tbody tr")).toHaveLength(10);
         expect(ids()[0]).toBe("record-490");
+        expect(next().disabled).toBe(true);
+        expect(last().disabled).toBe(true);
+
+        fireEvent.click(first());
+        flush();
+        await tick();
+        expect(ids()[0]).toBe("record-0");
+        expect(first().disabled).toBe(true);
     });
 
     it("changes the table page size without refetching", async () => {
@@ -129,6 +147,23 @@ describe("QueryTable pagination", () => {
         expect(ids()[0]).toBe("record-0");
         expect(ids()[1]).toBe("record-1");
         expect(ids()[2]).toBe("record-10");
+    });
+
+    it("sorts from the keyboard and exposes the sort direction", async () => {
+        const { container } = setup(5);
+
+        const header = [...container.querySelectorAll("th")].find((cell) => cell.textContent?.includes("Magnitude")) as HTMLElement;
+        expect(header.getAttribute("aria-sort")).toBe("none");
+
+        fireEvent.keyDown(header, { key: "Enter" });
+        flush();
+        await tick();
+        expect(header.getAttribute("aria-sort")).toBe("descending");
+
+        fireEvent.keyDown(header, { key: " " });
+        flush();
+        await tick();
+        expect(header.getAttribute("aria-sort")).toBe("ascending");
     });
 
     it("marks the selected row and reports clicks", () => {

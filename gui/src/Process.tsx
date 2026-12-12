@@ -11,11 +11,11 @@ import {
     buildProcessConfig,
     createDownloadLink,
     defaultProcessForm,
-    errorMessage,
     ifError,
     process_api,
     ProcessForm,
     ProcessResponse,
+    responseMessage,
 } from "./api";
 import { plotAxis, plotConfig, plotLayout, plotPalette } from "./plot";
 import { CheckboxField, ErrorDialog, SelectField, TextField } from "./ui";
@@ -479,7 +479,7 @@ const Process: Component = () => {
             const result = await process_api(id, buildProcessConfig(form));
             setResults((currentResults) => [...currentResults, result]);
         } catch (err) {
-            setError(errorMessage(err));
+            setError(responseMessage(err));
         } finally {
             setLoading(false);
         }
