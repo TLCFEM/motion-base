@@ -15,24 +15,24 @@
     "devDependencies": {
         "@solidjs/testing-library": "^0.8.10",
         "@types/leaflet": "^1.9.23",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/plotly.js-basic-dist-min": "^2.12.4",
-        "jsdom": "^31.0.1",
+        "jsdom": "^31.2.0",
         "prettier": "^3.10.2",
         "typescript": "^7.0.2",
-        "vite": "^8.4.1",
+        "vite": "^8.4.2",
         "vite-plugin-solid": "^2.11.17",
         "vitest": "^5.1.2"
     },
     "dependencies": {
-        "@ark-ui/solid": "^5.40.1",
+        "@ark-ui/solid": "^5.40.3",
         "@tanstack/solid-table": "^9.3.1",
         "axios": "^1.22.0",
         "highlight.js": "^11.12.0",
         "leaflet": "^1.9.4",
-        "marked": "^18.4.0",
+        "marked": "^18.4.1",
         "plotly.js-basic-dist-min": "^4.3.1",
-        "solid-js": "^1.9.20"
+        "solid-js": "^1.9.21"
     },
     "volta": {
         "node": "24.22.1"
