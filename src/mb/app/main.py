@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from http import HTTPStatus
-from random import choice
 from uuid import UUID
 
 import aiohttp
@@ -30,7 +29,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 
-from ..record.async_record import NIED, NZSM, MetadataRecord, Record, UploadTask
+from ..record.async_record import MetadataRecord, Record, UploadTask
 from ..taskiq import broker
 from ..utility.config import init_mongo
 from ..utility.elastic import async_elastic
@@ -177,11 +176,11 @@ async def for_test_only():
 
 
 async def get_random_record() -> Record:
-    records = []
-    records.extend(await NIED.find_all().to_list())
-    records.extend(await NZSM.find_all().to_list())
-    if records:
-        return choice(records)
+    result: list[Record] = await Record.aggregate(
+        [{"$sample": {"size": 1}}], projection_model=Record
+    ).to_list()
+    if result:
+        return result[0]
 
     raise HTTPException(HTTPStatus.NO_CONTENT, detail="Record not found.")
 
@@ -236,14 +235,14 @@ async def download_waveform(record_id: UUID | list[UUID]):
     Retrieve waveform from the database by given IDs.
     """
 
-    ids = (
-        [str(x) for x in record_id]
-        if isinstance(record_id, list)
-        else [str(record_id)]
-    )
-    results: list[Record] = []
-    results.extend(await NIED.find(In(NIED.id, ids)).to_list())
-    results.extend(await NZSM.find(In(NZSM.id, ids)).to_list())
+    results: list[Record] = await Record.find(
+        In(
+            Record.id,
+            [str(x) for x in record_id]
+            if isinstance(record_id, list)
+            else [str(record_id)],
+        )
+    ).to_list()
 
     def _populate_waveform(result: Record):
         interval, record = result.to_waveform(unit="cm/s/s")
@@ -386,8 +385,7 @@ async def purge_records(
                 refresh=True,
             )
 
-    await NIED.find(In(NIED.id, all_records)).delete()
-    await NZSM.find(In(NZSM.id, all_records)).delete()
+    await Record.find(In(Record.id, all_records)).delete()
 
     return {"deleted": all_records}
 
@@ -434,9 +432,7 @@ async def index_records(body: BulkRequest = Body(...), user: User = Depends(is_a
 
 @app.post("/process", response_model=ProcessedResponse)
 async def process_record(record_id: UUID, process_config: ProcessConfig = Body(...)):
-    if result := await NIED.find_one(NIED.id == str(record_id)):
-        return process_record_local(result, process_config)
-    if result := await NZSM.find_one(NZSM.id == str(record_id)):
+    if result := await Record.find_one(Record.id == str(record_id)):
         return process_record_local(result, process_config)
 
     raise HTTPException(HTTPStatus.NOT_FOUND, detail="Record not found.")
