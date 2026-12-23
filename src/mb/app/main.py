@@ -33,7 +33,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from ..record.async_record import NIED, NZSM, MetadataRecord, Record, UploadTask
 from ..taskiq import broker
 from ..utility.config import init_mongo
-from ..utility.elastic import async_elastic, bulk_operations
+from ..utility.elastic import async_elastic
 from ..utility.env import TURNSTILE_SECRET
 from .jp import router as jp_router
 from .nz import router as nz_router
@@ -380,10 +380,9 @@ async def purge_records(
             if not record_ids:
                 break
             all_records.extend(record_ids)
-            await bulk_operations(
+            await client.bulk(
                 index="record",
-                operations=[{"delete": {"_id": x}} for x in record_ids],
-                client=client,
+                body=[{"delete": {"_id": x}} for x in record_ids],
                 refresh=True,
             )
 
@@ -430,9 +429,7 @@ async def index_records(body: BulkRequest = Body(...), user: User = Depends(is_a
         )
 
     async with async_elastic() as client:
-        return await bulk_operations(
-            client, index="record", operations=body.records
-        )
+        return await client.bulk(index="record", body=body.records)
 
 
 @app.post("/process", response_model=ProcessedResponse)

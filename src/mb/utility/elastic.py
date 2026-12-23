@@ -30,16 +30,6 @@ else:
 delay: int = 5
 
 
-async def bulk_operations(client, *, index: str, operations: list, refresh: bool = False):
-    if not operations:
-        return {"errors": False, "items": []}
-
-    if SEARCH_ENGINE == "opensearch":
-        return await client.bulk(index=index, body=operations, refresh=refresh)
-
-    return await client.bulk(index=index, operations=operations, refresh=refresh)
-
-
 def generate_elastic_mapping() -> dict:
     return {
         "properties": {

@@ -26,7 +26,7 @@ from mb.record.parser import ParserNZSM
 from mb.record.utility import str_factory
 from mb.utility import UPath, env
 from mb.utility.config import init_mongo
-from mb.utility.elastic import async_elastic, bulk_operations
+from mb.utility.elastic import async_elastic
 from mb.utility.files import serialize_records
 
 
@@ -84,11 +84,6 @@ async def sample_data(pwd, mongo_connection):
     )
 
     async with async_elastic() as client:
-        await bulk_operations(
-            client,
-            index="record",
-            operations=serialize_records(results),
-            refresh=True,
-        )
+        await client.bulk(index="record", body=serialize_records(results), refresh=True)
 
     yield results

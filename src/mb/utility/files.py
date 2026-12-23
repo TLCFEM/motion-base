@@ -27,7 +27,7 @@ from fastapi import UploadFile
 
 from mb.record.utility import str_factory, uuid5_str
 from mb.utility import UPath
-from mb.utility.elastic import async_elastic, bulk_operations
+from mb.utility.elastic import async_elastic
 from mb.utility.env import (
     MB_FS_BUCKET,
     MB_FS_HOST,
@@ -131,9 +131,7 @@ class FileProxy:
     async def bulk(self, records: list):
         if bulk_body := serialize_records(records):
             async with async_elastic() as client:
-                response = await bulk_operations(
-                    client, index="record", operations=bulk_body
-                )
+                response = await client.bulk(index="record", body=bulk_body)
             if response["errors"]:
                 _logger.error(f"Failed to index file: {self.file}")
 
