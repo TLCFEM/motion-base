@@ -120,6 +120,9 @@ class MetadataRecord(Document):
 
 
 class Record(MetadataRecord):
+    class Settings(MetadataRecord.Settings):
+        name = "Record"
+
     raw_data: list[int] = Field(
         None, description="The raw acceleration data of the record."
     )
