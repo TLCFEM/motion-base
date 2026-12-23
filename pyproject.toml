@@ -16,7 +16,7 @@ classifiers = [
 dependencies = [
     "aiohttp[speedups]",
     "bcrypt",
-    "beanie",
+    "beanie<3",
     "elasticsearch[async]<=9.6.1",
     "email-validator",
     "fastapi",
