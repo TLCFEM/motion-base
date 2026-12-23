@@ -17,7 +17,7 @@ dependencies = [
     "aiohttp[speedups]",
     "bcrypt",
     "beanie",
-    "elasticsearch[async]",
+    "elasticsearch[async]==8.19.3",
     "email-validator",
     "fastapi",
     "joserfc",
