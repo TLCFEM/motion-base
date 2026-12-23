@@ -22,6 +22,7 @@ from asgi_client import ASGIClient
 
 from mb.app.main import app
 from mb.app.utility import User, bcrypt_hash, is_active, is_admin
+from mb.record.async_record import Record
 from mb.record.parser import ParserNZSM
 from mb.record.utility import str_factory
 from mb.utility import UPath, env
@@ -86,4 +87,4 @@ async def sample_data(pwd, mongo_connection):
     async with async_elastic() as client:
         await client.bulk(index="record", body=serialize_records(results), refresh=True)
 
-    yield results
+    yield await Record.find_all().to_list()
